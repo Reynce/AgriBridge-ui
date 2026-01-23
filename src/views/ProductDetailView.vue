@@ -1,0 +1,296 @@
+<template>
+  <Header />
+  <div class="min-h-screen bg-white" style="padding-top: 60px">
+    <!-- 顶部导航栏 -->
+    <header class="fixed top-15 left-0 right-0 h-16 bg-white shadow-sm z-50 flex items-center px-8">
+      <button class="mr-4 text-gray-700" @click="goBack">
+        <i class="fas fa-arrow-left text-lg"></i>
+      </button>
+      <div class="flex-1 text-center">
+        <h1 class="text-lg font-medium text-gray-800">商品详情</h1>
+      </div>
+      <button class="text-gray-700">
+        <i class="fas fa-ellipsis-v text-lg"></i>
+      </button>
+    </header>
+
+    <!-- 主体内容 -->
+    <main class="pt-16 pb-24 max-w-7xl mx-auto px-8">
+      <!-- 显示加载状态或错误信息 -->
+      <div v-if="!product" class="flex justify-center items-center h-64">
+        <div class="text-center">
+          <i class="fas fa-spinner fa-spin text-2xl text-green-600"></i>
+          <p class="mt-2 text-gray-600">正在加载商品信息...</p>
+        </div>
+      </div>
+
+      <!-- 商品详情内容 -->
+      <div v-else class="grid grid-cols-2 gap-12">
+        <!-- 左侧图片区域 -->
+        <div
+          class="relative h-[600px] bg-gradient-to-br from-green-50 to-emerald-100 rounded-xl overflow-hidden"
+        >
+          <Swiper
+            :modules="swiperModules"
+            :pagination="{ clickable: true }"
+            :autoplay="{ delay: 3000, disableOnInteraction: false }"
+            class="w-full h-full"
+          >
+            <SwiperSlide v-for="(img, index) in product.imageUrls" :key="index">
+              <div class="w-full h-full flex items-center justify-center overflow-hidden">
+                <img :src="img" :alt="product.title" class="w-full h-full object-cover" />
+              </div>
+            </SwiperSlide>
+          </Swiper>
+        </div>
+        <!-- 右侧商品信息 -->
+        <div class="py-4">
+          <div class="flex justify-between items-start mb-4">
+            <h2 class="text-2xl font-bold text-gray-900">{{ product.title }}</h2>
+            <span class="bg-green-100 text-green-800 text-sm px-3 py-1 rounded-full">
+              {{ product.categoryName }}
+            </span>
+          </div>
+          <div class="mb-6">
+            <div class="flex items-baseline space-x-3">
+              <span class="text-3xl font-bold text-green-600">¥{{ product.minPrice }}</span>
+              <span class="text-xl text-gray-500 line-through">¥{{ product.maxPrice }}</span>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">
+              价格区间：¥{{ product.minPrice }} - ¥{{ product.maxPrice }}
+            </p>
+          </div>
+          <!-- SKU选择 -->
+          <div class="mb-8">
+            <h3 class="font-medium text-gray-900 mb-3 text-lg">规格选择</h3>
+            <div class="space-y-3">
+              <div
+                v-for="(sku, index) in product.skus"
+                :key="sku.id"
+                :class="[
+                  'border rounded-lg p-4 cursor-pointer transition-all',
+                  selectedSkuIndex === index ? 'border-green-500 bg-green-50' : 'border-gray-200',
+                ]"
+                @click="selectSku(index)"
+              >
+                <div class="flex justify-between items-center">
+                  <span class="font-medium text-base">{{ sku.specification }}</span>
+                  <span class="text-green-600 font-bold text-lg">¥{{ sku.price }}</span>
+                </div>
+                <div class="flex justify-between items-center mt-2 text-sm text-gray-500">
+                  <span>库存 {{ sku.stock }} 件</span>
+                  <span>{{ sku.skuStatus === 1 ? "有货" : "缺货" }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 商品描述 -->
+          <div class="mb-8">
+            <h3 class="font-medium text-gray-900 mb-3 text-lg">商品详情</h3>
+            <div class="prose max-w-none text-gray-700" v-html="product.description"></div>
+          </div>
+          <!-- 商家信息 -->
+          <div class="border-t border-b border-gray-200 py-6 mb-8">
+            <h3 class="font-medium text-gray-900 mb-4 text-lg">商家信息</h3>
+            <div class="flex items-center">
+              <div class="bg-gray-200 border-2 border-dashed rounded-xl w-20 h-20" />
+              <div class="ml-6">
+                <h4 class="font-medium text-gray-900 text-lg">果园直供店</h4>
+                <div class="flex items-center text-sm text-gray-500 mt-2">
+                  <i class="fas fa-star text-yellow-400 mr-2"></i>
+                  <span>4.8分</span>
+                  <span class="mx-3">|</span>
+                  <span>销量 12.5万</span>
+                </div>
+              </div>
+              <button
+                class="ml-auto bg-green-100 text-green-700 !rounded-button px-6 py-3 text-base whitespace-nowrap"
+              >
+                进店逛逛
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <!-- 底部操作栏 -->
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex h-20 z-50">
+      <button
+        class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
+      >
+        <i class="fas fa-comment-alt text-gray-500 group-hover:text-green-500 text-xl mb-1"></i>
+        <span class="text-sm text-gray-600 group-hover:text-green-500">客服</span>
+      </button>
+      <button
+        class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
+      >
+        <i class="fas fa-store text-gray-500 group-hover:text-green-500 text-xl mb-1"></i>
+        <span class="text-sm text-gray-600 group-hover:text-green-500">店铺</span>
+      </button>
+      <button
+        @click="toggleFavorite"
+        class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
+      >
+        <i
+          :class="[
+            isFavorite
+              ? 'fas fa-heart text-red-500'
+              : 'far fa-heart text-gray-500 group-hover:text-red-500',
+            'text-xl mb-1',
+          ]"
+        ></i>
+        <span class="text-sm text-gray-600 group-hover:text-red-500">
+          {{ isFavorite ? "已收藏" : "收藏" }}
+        </span>
+      </button>
+      <button
+        @click="addToCart"
+        class="flex-1 flex items-center justify-center bg-green-500 hover:bg-green-600 !rounded-button whitespace-nowrap"
+      >
+        <i class="fas fa-shopping-cart text-white text-xl mr-3"></i>
+        <span class="text-white font-medium text-lg">加入购物车</span>
+      </button>
+    </footer>
+  </div>
+</template>
+<script lang="ts" setup>
+import Header from "@/components/Common/Header.vue";
+import { ref, onMounted } from "vue";
+import { useRoute } from "vue-router";
+import { Swiper, SwiperSlide } from "swiper/vue";
+import { Pagination, Autoplay } from "swiper/modules";
+import { getProductDetail } from "@/api/product";
+import { addToCart as addToCartApi } from "@/api/cart";
+import { ElMessage } from "element-plus";
+
+// 使用 route 获取参数
+const route = useRoute();
+const productId = parseInt(route.params.id as string);
+
+// 引入Swiper样式
+import "swiper/css";
+import "swiper/css/pagination";
+
+interface Sku {
+  id: number;
+  specification: string;
+  price: number;
+  stock: number;
+  skuStatus: number;
+}
+
+interface Product {
+  id: number;
+  title: string;
+  brief: string | null;
+  description: string;
+  categoryName: string;
+  minPrice: number;
+  maxPrice: number;
+  imageUrls: string[];
+  mainImageUrl: string;
+  skus: Sku[];
+  sellerId: number;
+  hasFavorited: boolean;
+  [key: string]: any;
+}
+
+// 定义商品数据 - 初始值为 undefined
+const product = ref<Product | undefined>(undefined);
+const selectedSkuIndex = ref<number>(0);
+const isFavorite = ref<boolean>(false);
+
+// Swiper配置
+const swiperModules = [Pagination, Autoplay];
+
+// 选择SKU
+const selectSku = (index: number) => {
+  if (product.value && product.value.skus[index]?.skuStatus === 1) {
+    selectedSkuIndex.value = index;
+  }
+};
+
+// 添加到购物车
+const addToCart = async () => {
+  if (!product.value) {
+    ElMessage.warning("商品信息尚未加载完成");
+    return;
+  }
+
+  const selectedSku = product.value.skus[selectedSkuIndex.value];
+
+  if (selectedSku.stock <= 0) {
+    ElMessage.warning("该规格商品暂无库存");
+    return;
+  }
+
+  try {
+    const res = await addToCartApi(selectedSku.id, 1);
+    if (res && res.code === 200) {
+      ElMessage.success("已成功添加到购物车");
+    } else {
+      ElMessage.error(res.message || "添加购物车失败");
+    }
+  } catch (error) {
+    console.error("添加购物车失败:", error);
+    ElMessage.error("添加购物车失败，请稍后重试");
+  }
+};
+
+// 切换收藏状态
+const toggleFavorite = () => {
+  if (product.value) {
+    isFavorite.value = !isFavorite.value;
+    product.value.hasFavorited = isFavorite.value;
+    const message = isFavorite.value ? "已收藏此商品" : "已取消收藏";
+    ElMessage.success(message);
+  }
+};
+
+// 返回上一页
+const goBack = () => {
+  window.history.back();
+};
+
+// 获取商品信息
+const loadProductDetail = async (id: number) => {
+  try {
+    const res = await getProductDetail(id);
+    if (res && res.data) {
+      product.value = res.data as Product;
+      isFavorite.value = res.data.hasFavorited;
+    } else {
+      ElMessage.error("获取商品详情失败");
+    }
+  } catch (error) {
+    console.error("获取商品详情失败:", error);
+    ElMessage.error("获取商品详情失败");
+  }
+};
+
+onMounted(() => {
+  loadProductDetail(productId);
+});
+</script>
+<style scoped>
+.prose {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.prose p {
+  margin-bottom: 1em;
+}
+.swiper {
+  width: 100%;
+  height: 100%;
+}
+.swiper-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:deep(.swiper-pagination-bullet-active) {
+  background-color: #10b981;
+}
+</style>
