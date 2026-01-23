@@ -166,17 +166,18 @@
                 <!-- 评论图片 -->
                 <div
                   v-if="comment.imageUrls && comment.imageUrls.length > 0"
-                  class="mt-3 grid grid-cols-3 gap-2"
+                  class="mt-3 custom-gap-grid"
                 >
                   <div
                     v-for="(imageUrl, idx) in comment.imageUrls"
                     :key="idx"
-                    class="aspect-square"
+                    class="thumbnail-container relative aspect-square"
                   >
                     <img
                       :src="imageUrl"
                       :alt="`评论图片 ${idx + 1}`"
-                      class="w-full h-full object-cover rounded-md border border-gray-200"
+                      class="w-full h-full object-cover rounded-md border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity"
+                      @click="openImagePreview(imageUrl, comment.imageUrls, idx)"
                     />
                   </div>
                 </div>
@@ -214,6 +215,58 @@
         </div>
       </div>
     </main>
+
+    <!-- 图片预览弹窗 -->
+    <div
+      v-if="showImagePreview"
+      class="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
+      @click="closeImagePreview"
+    >
+      <div class="relative max-w-4xl max-h-full w-full">
+        <!-- 关闭按钮 -->
+        <button
+          class="absolute top-4 right-4 text-white text-2xl z-10 hover:text-gray-300 focus:outline-none"
+          @click="closeImagePreview"
+        >
+          <i class="fas fa-times"></i>
+        </button>
+
+        <!-- 导航按钮 -->
+        <button
+          v-if="currentImages.length > 1"
+          class="absolute left-4 top-1/2 transform -translate-y-1/2 text-white text-2xl z-10 hover:text-gray-300 focus:outline-none"
+          @click.stop="prevImage"
+        >
+          <i class="fas fa-chevron-left"></i>
+        </button>
+
+        <button
+          v-if="currentImages.length > 1"
+          class="absolute right-12 top-1/2 transform -translate-y-1/2 text-white text-2xl z-10 hover:text-gray-300 focus:outline-none"
+          @click.stop="nextImage"
+        >
+          <i class="fas fa-chevron-right"></i>
+        </button>
+
+        <!-- 图片计数 -->
+        <div
+          v-if="currentImages.length > 1"
+          class="absolute top-4 left-1/2 transform -translate-x-1/2 text-white text-sm bg-black bg-opacity-50 px-3 py-1 rounded"
+        >
+          {{ currentIndex + 1 }} / {{ currentImages.length }}
+        </div>
+
+        <!-- 大图显示 -->
+        <div class="flex items-center justify-center h-full">
+          <img
+            :src="currentImage"
+            :alt="`预览图片 ${currentIndex + 1}`"
+            class="max-h-[80vh] max-w-full object-contain"
+            @click.stop
+          />
+        </div>
+      </div>
+    </div>
 
     <!-- 底部操作栏 -->
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex h-20 z-50">
@@ -258,7 +311,7 @@
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import { useRoute } from "vue-router";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Autoplay } from "swiper/modules";
@@ -328,6 +381,12 @@ const commentData = ref<CommentResponse | null>(null);
 const currentPage = ref<number>(1);
 const pageSize = ref<number>(10);
 
+// 图片预览相关数据
+const showImagePreview = ref<boolean>(false);
+const currentImage = ref<string>("");
+const currentImages = ref<string[]>([]);
+const currentIndex = ref<number>(0);
+
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
 
@@ -341,6 +400,38 @@ const formatDate = (dateString: string): string => {
     hour: "2-digit",
     minute: "2-digit",
   });
+};
+
+// 打开图片预览
+const openImagePreview = (image: string, images: string[], index: number) => {
+  currentImage.value = image;
+  currentImages.value = images;
+  currentIndex.value = index;
+  showImagePreview.value = true;
+  // 防止背景滚动
+  document.body.style.overflow = "hidden";
+};
+
+// 关闭图片预览
+const closeImagePreview = () => {
+  showImagePreview.value = false;
+  // 恢复背景滚动
+  document.body.style.overflow = "";
+};
+
+// 显示上一张图片
+const prevImage = () => {
+  if (currentImages.value.length <= 1) return;
+  currentIndex.value =
+    (currentIndex.value - 1 + currentImages.value.length) % currentImages.value.length;
+  currentImage.value = currentImages.value[currentIndex.value];
+};
+
+// 显示下一张图片
+const nextImage = () => {
+  if (currentImages.value.length <= 1) return;
+  currentIndex.value = (currentIndex.value + 1) % currentImages.value.length;
+  currentImage.value = currentImages.value[currentIndex.value];
 };
 
 // 加载评论数据
@@ -394,7 +485,7 @@ const addToCart = async () => {
     if (res && res.code === 200) {
       ElMessage.success("已成功添加到购物车");
     } else {
-      ElMessage.error(res.message || "添加购物车失败");
+      ElMessage.error(res.msg || "添加购物车失败");
     }
   } catch (error) {
     console.error("添加购物车失败:", error);
@@ -439,6 +530,30 @@ const loadProductDetail = async (id: number) => {
 onMounted(() => {
   loadProductDetail(productId);
 });
+
+// 监听键盘事件
+onMounted(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (!showImagePreview.value) return;
+
+    if (e.key === "Escape") {
+      closeImagePreview();
+    } else if (e.key === "ArrowLeft") {
+      prevImage();
+    } else if (e.key === "ArrowRight") {
+      nextImage();
+    }
+  };
+
+  window.addEventListener("keydown", handleKeyDown);
+
+  // 组件卸载时移除事件监听
+  onUnmounted(() => {
+    window.removeEventListener("keydown", handleKeyDown);
+    // 确保恢复滚动
+    document.body.style.overflow = "";
+  });
+});
 </script>
 
 <style scoped>
@@ -461,5 +576,19 @@ onMounted(() => {
 }
 :deep(.swiper-pagination-bullet-active) {
   background-color: #10b981;
+}
+
+/* 自定义网格间距为3px，使用 auto-fill 使列宽自适应 */
+.custom-gap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); /* 最小48px，最大1fr */
+  gap: 3px;
+  width: max-content; /* 只占用实际内容宽度 */
+  max-width: 100%; /* 不超过父容器 */
+}
+
+.thumbnail-container {
+  width: 3rem; /* 48px */
+  height: 3rem; /* 48px */
 }
 </style>
