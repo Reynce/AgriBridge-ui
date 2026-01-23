@@ -3,8 +3,17 @@ import Header from "../components/Common/Header.vue";
 import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { ref, onMounted } from "vue";
 import { getProductOverviewList } from "@/api/product";
+import { useRouter } from "vue-router";
 
+const router = useRouter();
 const products = ref([]);
+
+const goToProductDetailPage = (productId) => {
+  router.push(`/product/${productId}`);
+};
+const openProductDetailPage = (productId) => {
+  window.open(`/product/${productId}`, "_blank");
+};
 
 onMounted(async () => {
   try {
@@ -53,7 +62,7 @@ onMounted(async () => {
         <h2 class="section-title">热销商品</h2>
         <div class="product-list">
           <div v-for="product in products" :key="product.id" class="product-item">
-            <div class="product-image">
+            <div class="product-image" @click="openProductDetailPage(product.id)">
               <img :src="product.mainImageUrl" :alt="product.title" class="product-cover" />
               <div class="product-hover-info">
                 <h3>{{ product.title }}</h3>
@@ -71,7 +80,11 @@ onMounted(async () => {
                 <span class="product-price">¥{{ product.minPrice }}</span>
                 <div style="display: flex; gap: 10px">
                   <button class="add-to-cart-btn">加入购物车</button>
-                  <button class="add-to-cart-btn" style="background-color: dodgerblue">
+                  <button
+                    class="add-to-cart-btn"
+                    style="background-color: dodgerblue"
+                    @click="openProductDetailPage(product.id)"
+                  >
                     查看详情
                   </button>
                 </div>

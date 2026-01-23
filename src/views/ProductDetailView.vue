@@ -112,7 +112,109 @@
           </div>
         </div>
       </div>
+
+      <!-- 评论区 -->
+      <div class="mt-12">
+        <h3 class="text-xl font-bold text-gray-900 mb-6 pb-3 border-b border-gray-200">
+          用户评价 ({{ commentData?.total || 0 }})
+        </h3>
+
+        <!-- 评论列表 -->
+        <div class="space-y-6">
+          <div
+            v-for="comment in commentData?.data || []"
+            :key="comment.id"
+            class="border-b border-gray-100 pb-6 last:border-b-0 last:pb-0"
+          >
+            <div class="flex">
+              <!-- 用户头像 -->
+              <div class="flex-shrink-0 mr-4">
+                <img
+                  :src="comment.userAvatar"
+                  :alt="comment.username"
+                  class="w-12 h-12 rounded-full object-cover border border-gray-200"
+                />
+              </div>
+
+              <!-- 评论内容 -->
+              <div class="flex-1">
+                <div class="flex justify-between items-start">
+                  <div>
+                    <h4 class="font-medium text-gray-900">{{ comment.username }}</h4>
+                    <div class="flex items-center mt-1">
+                      <!-- 评分显示 -->
+                      <div class="flex text-yellow-400">
+                        <i
+                          v-for="star in 5"
+                          :key="star"
+                          :class="[
+                            'fas fa-star',
+                            star <= comment.rating ? 'text-yellow-400' : 'text-gray-300',
+                          ]"
+                        ></i>
+                      </div>
+                      <span class="ml-2 text-sm text-gray-500">{{
+                        formatDate(comment.createdAt)
+                      }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 评论文本 -->
+                <p class="mt-3 text-gray-700">{{ comment.content }}</p>
+
+                <!-- 评论图片 -->
+                <div
+                  v-if="comment.imageUrls && comment.imageUrls.length > 0"
+                  class="mt-3 grid grid-cols-3 gap-2"
+                >
+                  <div
+                    v-for="(imageUrl, idx) in comment.imageUrls"
+                    :key="idx"
+                    class="aspect-square"
+                  >
+                    <img
+                      :src="imageUrl"
+                      :alt="`评论图片 ${idx + 1}`"
+                      class="w-full h-full object-cover rounded-md border border-gray-200"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分页信息 -->
+        <div
+          v-if="commentData && commentData.totalPages > 1"
+          class="mt-8 flex justify-center items-center"
+        >
+          <nav class="flex items-center space-x-2">
+            <button
+              @click="changePage(currentPage - 1)"
+              :disabled="currentPage <= 1"
+              class="px-3 py-1 rounded border border-gray-300 text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            >
+              上一页
+            </button>
+
+            <span class="text-sm text-gray-600 mx-2">
+              第 {{ currentPage }} 页，共 {{ commentData.totalPages }} 页
+            </span>
+
+            <button
+              @click="changePage(currentPage + 1)"
+              :disabled="currentPage >= commentData.totalPages"
+              class="px-3 py-1 rounded border border-gray-300 text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+            >
+              下一页
+            </button>
+          </nav>
+        </div>
+      </div>
     </main>
+
     <!-- 底部操作栏 -->
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex h-20 z-50">
       <button
@@ -153,6 +255,7 @@
     </footer>
   </div>
 </template>
+
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
 import { ref, onMounted } from "vue";
@@ -161,6 +264,7 @@ import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Autoplay } from "swiper/modules";
 import { getProductDetail } from "@/api/product";
 import { addToCart as addToCartApi } from "@/api/cart";
+import { getCommentsByProductId } from "@/api/review";
 import { ElMessage } from "element-plus";
 
 // 使用 route 获取参数
@@ -177,6 +281,25 @@ interface Sku {
   price: number;
   stock: number;
   skuStatus: number;
+}
+
+interface Comment {
+  id: number;
+  userId: number;
+  username: string;
+  userAvatar: string;
+  rating: number;
+  content: string;
+  imageUrls: string[];
+  createdAt: string;
+}
+
+interface CommentResponse {
+  data: Comment[];
+  total: number;
+  pageNum: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 interface Product {
@@ -200,8 +323,50 @@ const product = ref<Product | undefined>(undefined);
 const selectedSkuIndex = ref<number>(0);
 const isFavorite = ref<boolean>(false);
 
+// 评论相关数据
+const commentData = ref<CommentResponse | null>(null);
+const currentPage = ref<number>(1);
+const pageSize = ref<number>(10);
+
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
+
+// 日期格式化函数
+const formatDate = (dateString: string): string => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+// 加载评论数据
+const loadComments = async (page: number = 1) => {
+  try {
+    // 向后端接口获取评论
+    const response = await getCommentsByProductId(productId, page, pageSize.value);
+    if (response && response.data) {
+      commentData.value = response.data as CommentResponse;
+      currentPage.value = page;
+    } else {
+      console.error("获取评论数据失败");
+    }
+  } catch (error) {
+    console.error("获取评论数据失败:", error);
+    ElMessage.error("获取评论数据失败");
+  }
+};
+
+// 更改页码
+const changePage = (newPage: number) => {
+  if (newPage < 1 || newPage > (commentData.value?.totalPages || 1)) {
+    return;
+  }
+  loadComments(newPage);
+};
 
 // 选择SKU
 const selectSku = (index: number) => {
@@ -259,6 +424,9 @@ const loadProductDetail = async (id: number) => {
     if (res && res.data) {
       product.value = res.data as Product;
       isFavorite.value = res.data.hasFavorited;
+
+      // 商品加载完成后加载评论
+      loadComments();
     } else {
       ElMessage.error("获取商品详情失败");
     }
@@ -272,6 +440,7 @@ onMounted(() => {
   loadProductDetail(productId);
 });
 </script>
+
 <style scoped>
 .prose {
   font-size: 1rem;
