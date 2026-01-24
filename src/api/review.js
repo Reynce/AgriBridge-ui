@@ -11,3 +11,13 @@ export function getCommentsByProductId(productId, offset, size) {
     },
   });
 }
+
+export function getReviewSummary(productId) {
+  return request({
+    url: "/review/reviewSummary",
+    method: "get",
+    params: {
+      productId: productId,
+    },
+  });
+}

@@ -1,10 +1,12 @@
 <template>
   <Header />
+  <BottomSideBar />
   <div class="min-h-screen bg-white" style="padding-top: 60px">
     <!-- 顶部导航栏 -->
     <header class="fixed top-15 left-0 right-0 h-16 bg-white shadow-sm z-50 flex items-center px-8">
       <button class="mr-4 text-gray-700" @click="goBack">
         <i class="fas fa-arrow-left text-lg"></i>
+        回到首页
       </button>
       <div class="flex-1 text-center">
         <h1 class="text-lg font-medium text-gray-800">商品详情</h1>
@@ -113,107 +115,8 @@
         </div>
       </div>
 
-      <!-- 评论区 -->
-      <div class="mt-12">
-        <h3 class="text-xl font-bold text-gray-900 mb-6 pb-3 border-b border-gray-200">
-          用户评价 ({{ commentData?.total || 0 }})
-        </h3>
-
-        <!-- 评论列表 -->
-        <div class="space-y-6">
-          <div
-            v-for="comment in commentData?.data || []"
-            :key="comment.id"
-            class="border-b border-gray-100 pb-6 last:border-b-0 last:pb-0"
-          >
-            <div class="flex">
-              <!-- 用户头像 -->
-              <div class="flex-shrink-0 mr-4">
-                <img
-                  :src="comment.userAvatar"
-                  :alt="comment.username"
-                  class="w-12 h-12 rounded-full object-cover border border-gray-200"
-                />
-              </div>
-
-              <!-- 评论内容 -->
-              <div class="flex-1">
-                <div class="flex justify-between items-start">
-                  <div>
-                    <h4 class="font-medium text-gray-900">{{ comment.username }}</h4>
-                    <div class="flex items-center mt-1">
-                      <!-- 评分显示 -->
-                      <div class="flex text-yellow-400">
-                        <i
-                          v-for="star in 5"
-                          :key="star"
-                          :class="[
-                            'fas fa-star',
-                            star <= comment.rating ? 'text-yellow-400' : 'text-gray-300',
-                          ]"
-                        ></i>
-                      </div>
-                      <span class="ml-2 text-sm text-gray-500">{{
-                        formatDate(comment.createdAt)
-                      }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 评论文本 -->
-                <p class="mt-3 text-gray-700">{{ comment.content }}</p>
-
-                <!-- 评论图片 -->
-                <div
-                  v-if="comment.imageUrls && comment.imageUrls.length > 0"
-                  class="mt-3 custom-gap-grid"
-                >
-                  <div
-                    v-for="(imageUrl, idx) in comment.imageUrls"
-                    :key="idx"
-                    class="thumbnail-container relative aspect-square"
-                  >
-                    <img
-                      :src="imageUrl"
-                      :alt="`评论图片 ${idx + 1}`"
-                      class="w-full h-full object-cover rounded-md border border-gray-200 cursor-pointer hover:opacity-90 transition-opacity"
-                      @click="openImagePreview(imageUrl, comment.imageUrls, idx)"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 分页信息 -->
-        <div
-          v-if="commentData && commentData.totalPages > 1"
-          class="mt-8 flex justify-center items-center"
-        >
-          <nav class="flex items-center space-x-2">
-            <button
-              @click="changePage(currentPage - 1)"
-              :disabled="currentPage <= 1"
-              class="px-3 py-1 rounded border border-gray-300 text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-            >
-              上一页
-            </button>
-
-            <span class="text-sm text-gray-600 mx-2">
-              第 {{ currentPage }} 页，共 {{ commentData.totalPages }} 页
-            </span>
-
-            <button
-              @click="changePage(currentPage + 1)"
-              :disabled="currentPage >= commentData.totalPages"
-              class="px-3 py-1 rounded border border-gray-300 text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-            >
-              下一页
-            </button>
-          </nav>
-        </div>
-      </div>
+      <!-- 评论组件 -->
+      <ProductComments :product-id="productId" @open-image-preview="handleOpenImagePreview" />
     </main>
 
     <!-- 图片预览弹窗 -->
@@ -311,23 +214,27 @@
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
+import ProductComments from "@/components/ProductDetail/Comments.vue"; // 导入评论组件
 import { ref, onMounted, onUnmounted } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Autoplay } from "swiper/modules";
 import { getProductDetail } from "@/api/product";
 import { addToCart as addToCartApi } from "@/api/cart";
-import { getCommentsByProductId } from "@/api/review";
 import { ElMessage } from "element-plus";
+import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 
 // 使用 route 获取参数
 const route = useRoute();
 const productId = parseInt(route.params.id as string);
 
+const router = useRouter();
+
 // 引入Swiper样式
 import "swiper/css";
 import "swiper/css/pagination";
 
+// 规划
 interface Sku {
   id: number;
   specification: string;
@@ -336,25 +243,7 @@ interface Sku {
   skuStatus: number;
 }
 
-interface Comment {
-  id: number;
-  userId: number;
-  username: string;
-  userAvatar: string;
-  rating: number;
-  content: string;
-  imageUrls: string[];
-  createdAt: string;
-}
-
-interface CommentResponse {
-  data: Comment[];
-  total: number;
-  pageNum: number;
-  pageSize: number;
-  totalPages: number;
-}
-
+// 商品信息
 interface Product {
   id: number;
   title: string;
@@ -376,11 +265,6 @@ const product = ref<Product | undefined>(undefined);
 const selectedSkuIndex = ref<number>(0);
 const isFavorite = ref<boolean>(false);
 
-// 评论相关数据
-const commentData = ref<CommentResponse | null>(null);
-const currentPage = ref<number>(1);
-const pageSize = ref<number>(10);
-
 // 图片预览相关数据
 const showImagePreview = ref<boolean>(false);
 const currentImage = ref<string>("");
@@ -389,75 +273,6 @@ const currentIndex = ref<number>(0);
 
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
-
-// 日期格式化函数
-const formatDate = (dateString: string): string => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-// 打开图片预览
-const openImagePreview = (image: string, images: string[], index: number) => {
-  currentImage.value = image;
-  currentImages.value = images;
-  currentIndex.value = index;
-  showImagePreview.value = true;
-  // 防止背景滚动
-  document.body.style.overflow = "hidden";
-};
-
-// 关闭图片预览
-const closeImagePreview = () => {
-  showImagePreview.value = false;
-  // 恢复背景滚动
-  document.body.style.overflow = "";
-};
-
-// 显示上一张图片
-const prevImage = () => {
-  if (currentImages.value.length <= 1) return;
-  currentIndex.value =
-    (currentIndex.value - 1 + currentImages.value.length) % currentImages.value.length;
-  currentImage.value = currentImages.value[currentIndex.value];
-};
-
-// 显示下一张图片
-const nextImage = () => {
-  if (currentImages.value.length <= 1) return;
-  currentIndex.value = (currentIndex.value + 1) % currentImages.value.length;
-  currentImage.value = currentImages.value[currentIndex.value];
-};
-
-// 加载评论数据
-const loadComments = async (page: number = 1) => {
-  try {
-    // 向后端接口获取评论
-    const response = await getCommentsByProductId(productId, page, pageSize.value);
-    if (response && response.data) {
-      commentData.value = response.data as CommentResponse;
-      currentPage.value = page;
-    } else {
-      console.error("获取评论数据失败");
-    }
-  } catch (error) {
-    console.error("获取评论数据失败:", error);
-    ElMessage.error("获取评论数据失败");
-  }
-};
-
-// 更改页码
-const changePage = (newPage: number) => {
-  if (newPage < 1 || newPage > (commentData.value?.totalPages || 1)) {
-    return;
-  }
-  loadComments(newPage);
-};
 
 // 选择SKU
 const selectSku = (index: number) => {
@@ -503,9 +318,10 @@ const toggleFavorite = () => {
   }
 };
 
-// 返回上一页
+// 返回首页
 const goBack = () => {
-  window.history.back();
+  // window.history.back();
+  router.push("/");
 };
 
 // 获取商品信息
@@ -515,9 +331,6 @@ const loadProductDetail = async (id: number) => {
     if (res && res.data) {
       product.value = res.data as Product;
       isFavorite.value = res.data.hasFavorited;
-
-      // 商品加载完成后加载评论
-      loadComments();
     } else {
       ElMessage.error("获取商品详情失败");
     }
@@ -525,6 +338,51 @@ const loadProductDetail = async (id: number) => {
     console.error("获取商品详情失败:", error);
     ElMessage.error("获取商品详情失败");
   }
+};
+
+// 处理打开图片预览事件
+const handleOpenImagePreview = ({
+  image,
+  images,
+  index,
+}: {
+  image: string;
+  images: string[];
+  index: number;
+}) => {
+  currentImage.value = image;
+  currentImages.value = images;
+  currentIndex.value = index;
+  showImagePreview.value = true;
+  // 防止背景滚动
+  document.body.style.overflow = "hidden";
+};
+
+// 打开图片预览
+const openImagePreview = (image: string, images: string[], index: number) => {
+  handleOpenImagePreview({ image, images, index });
+};
+
+// 关闭图片预览
+const closeImagePreview = () => {
+  showImagePreview.value = false;
+  // 恢复背景滚动
+  document.body.style.overflow = "";
+};
+
+// 显示上一张图片
+const prevImage = () => {
+  if (currentImages.value.length <= 1) return;
+  currentIndex.value =
+    (currentIndex.value - 1 + currentImages.value.length) % currentImages.value.length;
+  currentImage.value = currentImages.value[currentIndex.value];
+};
+
+// 显示下一张图片
+const nextImage = () => {
+  if (currentImages.value.length <= 1) return;
+  currentIndex.value = (currentIndex.value + 1) % currentImages.value.length;
+  currentImage.value = currentImages.value[currentIndex.value];
 };
 
 onMounted(() => {
