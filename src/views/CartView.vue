@@ -112,6 +112,7 @@ import Header from "@/components/Common/Header.vue";
 import { ref, computed, onMounted } from "vue";
 import { getCartList, updateCart, removeByCartId, clearCart as clearCartApi } from "@/api/cart";
 import { ElMessage } from "element-plus";
+import router from "@/router";
 
 interface CartItem {
   id: number;
@@ -196,13 +197,13 @@ const goBack = () => {
   window.history.back();
 };
 
-// Checkout action
+// 前往支付
 const checkout = () => {
   if (cartItems.value.length === 0) {
-    alert("购物车为空");
+    ElMessage.error("购物车为空");
     return;
   }
-  // alert("跳转到结算页面");
+  router.push("pay");
 };
 
 onMounted(() => {

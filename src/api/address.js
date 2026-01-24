@@ -1,4 +1,4 @@
-import request from '@/utils/request'
+import request from "@/utils/request";
 
 /**
  * 获取地址列表
@@ -6,9 +6,9 @@ import request from '@/utils/request'
  */
 export function getAddressList() {
   return request({
-    url: '/address/list',
-    method: 'get'
-  })
+    url: "/address/list",
+    method: "get",
+  });
 }
 
 /**
@@ -18,10 +18,10 @@ export function getAddressList() {
  */
 export function addAddress(address) {
   return request({
-    url: '/address/addr',
-    method: 'post',
-    data: address
-  })
+    url: "/address/addr",
+    method: "post",
+    data: address,
+  });
 }
 
 /**
@@ -31,10 +31,10 @@ export function addAddress(address) {
  */
 export function updateAddress(address) {
   return request({
-    url: '/address/addr',
-    method: 'put',
-    data: address
-  })
+    url: "/address/addr",
+    method: "put",
+    data: address,
+  });
 }
 
 /**
@@ -44,10 +44,10 @@ export function updateAddress(address) {
  */
 export function deleteAddress(id) {
   return request({
-    url: '/address/addr',
-    method: 'delete',
-    params: { id }
-  })
+    url: "/address/addr",
+    method: "delete",
+    params: { id },
+  });
 }
 
 /**
@@ -57,8 +57,23 @@ export function deleteAddress(id) {
  */
 export function setDefaultAddress(id) {
   return request({
-    url: '/address/set_default',
-    method: 'put',
-    params: { id }
-  })
+    url: "/address/set_default",
+    method: "put",
+    params: { id },
+  });
+}
+// 获取默认地址
+export function getDefaultAddress() {
+  return request({
+    url: "/address/defaultAddr",
+    method: "put",
+  });
+}
+
+// 获取地址选择列表
+export function getSelectList() {
+  return request({
+    url: "/address/selectList",
+    method: "get",
+  });
 }

@@ -45,6 +45,12 @@ const router = createRouter({
       component: () => import("../views/ProductDetailView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/pay",
+      name: "pay",
+      component: () => import("../views/PayView.vue"),
+      meta: { requiresAuth: true },
+    },
   ],
 });
 
