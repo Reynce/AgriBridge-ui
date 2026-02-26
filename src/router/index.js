@@ -51,6 +51,122 @@ const router = createRouter({
       component: () => import("../views/PayView.vue"),
       meta: { requiresAuth: true },
     },
+    {
+      path: "/order",
+      name: "order",
+      component: () => import("../views/OrderView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/payOrder/:orderId",
+      name: "PayOrderForUnpaid",
+      component: () => import("../views/PayOrderView.vue"),
+      props: true, // 启用props传参
+    },
+    // 商家中心
+    {
+      path: "/merchant",
+      name: "MerchantCenter",
+      component: () => import("../views/MerchantView.vue"),
+      children: [
+        // 添加子路由配置
+        {
+          path: "",
+          name: "default",
+          redirect: { name: "ProductManagement" },
+        },
+        {
+          path: "productManage",
+          name: "ProductManagement",
+          component: () => import("../components/Merchant/ProductManagement.vue"),
+        },
+        {
+          path: "traceability",
+          name: "TraceabilityManagement",
+          component: () => import("../components/Merchant/ProductManagement.vue"),
+        },
+        {
+          path: "logistics",
+          name: "LogisticsManagement",
+          component: () => import("../components/Merchant/LogisticsManagement.vue"),
+        },
+        {
+          path: "production",
+          name: "ProductionStatistics",
+          component: () => import("../components/Merchant/ProductManagement.vue"),
+        },
+        {
+          path: "knowledge",
+          name: "KnowledgeBaseQuery",
+          component: () => import("../components/Merchant/Article.vue"),
+        },
+      ],
+    },
+
+    // 后台管理
+    {
+      path: "/backstage",
+      name: "Backstage",
+      component: () => import("../views/BackstageView.vue"),
+      children: [
+        // 默认重定向到数据分析（首页）
+        {
+          path: "",
+          redirect: { name: "Backstage_Dashboard" },
+        },
+        {
+          path: "dashboard",
+          name: "Backstage_Dashboard",
+          component: () => import("../components/Backstage/dashboard/index.vue"),
+          meta: { title: "数据分析" },
+        },
+        {
+          path: "users",
+          name: "Backstage_UserManagement",
+          component: () => import("../components/Backstage/userBackstage/index.vue"),
+          meta: { title: "用户管理" },
+        },
+        {
+          path: "products",
+          name: "Backstage_ProductManagement",
+          component: () => import("../components/Backstage/product/index.vue"),
+          meta: { title: "商品管理" },
+        },
+        {
+          path: "orders",
+          name: "Backstage_OrderManagement",
+          component: () => import("../components/Backstage/order/index.vue"),
+          meta: { title: "订单管理" },
+        },
+        {
+          path: "knowledge",
+          name: "Backstage_KnowledgeBase",
+          component: () => import("../components/Backstage/article/index.vue"),
+          meta: { title: "知识库管理", requiresAuth: true },
+        },
+      ],
+    },
+    // 测试页面
+    {
+      path: "/service",
+      name: "Service",
+      component: () => import("../views/ServiceView.vue"),
+    },
+    {
+      path: "/merchant/chat",
+      name: "MerchantChat",
+      component: () => import("@/views/MerchantChatView.vue"),
+      meta: {
+        requiresAuth: true,
+        roles: ["ROLE_PRODUCER"], // 只有商家角色可以访问
+      },
+    },
+    // 测试页面
+    {
+      path: "/test",
+      name: "Test",
+      component: () => import("../components/Logistics/LogisticsMap.vue"),
+    },
   ],
 });
 
@@ -63,7 +179,6 @@ router.beforeEach(async (to, from, next) => {
     try {
       // 获取用户信息
       await userStore.fetchUserInfo();
-      // console.log('用户信息已加载:', userStore.userInfo)
     } catch (error) {
       console.error("获取用户信息失败，可能token无效:", error);
       // 如果获取失败，可能token无效，清除用户信息

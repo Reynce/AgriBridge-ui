@@ -13,12 +13,22 @@
 
       <!-- 客服 -->
       <li class="sidebar-item">
-        <a href="javascript:void(0)" class="sidebar-link" @click="openCustomerService">
+        <a href="javascript:void(0)" class="sidebar-link" @click="openChat('admin', 1)">
           <div class="icon-container">
             <i class="fas fa-headset sidebar-icon"></i>
           </div>
           <span class="icon-text">客服</span>
         </a>
+      </li>
+
+      <!-- 收藏 -->
+      <li class="sidebar-item">
+        <router-link to="/favorite" class="sidebar-link">
+          <div class="icon-container">
+            <i class="fas fa-star sidebar-icon"></i>
+          </div>
+          <span class="icon-text">收藏</span>
+        </router-link>
       </li>
 
       <!-- 购物车 -->
@@ -33,20 +43,42 @@
         </router-link>
       </li>
     </ul>
+
+    <!-- 客服聊天弹窗 -->
+    <div
+      v-if="showChat"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+    >
+      <CustomerServiceChat
+        :user-id="currentUserId"
+        :target-type="chatTargetType"
+        :target-id="chatTargetId"
+        @close="showChat = false"
+      />
+    </div>
   </div>
 </template>
 
 <script setup>
+import CustomerServiceChat from "@/components/Chat/CustomerServiceChat.vue";
 import { ref, onMounted } from "vue";
 import { useUserStore } from "@/stores/userStore"; // 如果需要获取用户信息
 
-// 购物车商品数量（可以根据实际业务调整）
+const userStore = useUserStore();
+
+// 购物车商品数量
 const cartItemCount = ref(0);
 
-// 打开客服功能
-const openCustomerService = () => {
-  // 这里可以打开聊天窗口或弹出客服联系信息
-  alert("打开客服功能");
+// 客服聊天相关数据
+const currentUserId = userStore.id; // 从 store 或 token 获取
+const showChat = ref(false);
+const chatTargetType = ref("");
+const chatTargetId = ref("");
+
+const openChat = (type, id) => {
+  chatTargetType.value = type;
+  chatTargetId.value = id;
+  showChat.value = true;
 };
 
 // 可以在这里添加获取购物车数量的逻辑
@@ -61,7 +93,7 @@ onMounted(() => {
   position: fixed;
   right: 20px;
   bottom: 200px;
-  z-index: 9999;
+  z-index: 99;
 }
 
 .sidebar-menu {

@@ -30,16 +30,6 @@ export function getProductsBySeller(sellerId) {
 }
 
 /**
- * 获取商品卖家信息
- */
-export function getProductSellerInfo(id) {
-  return request({
-    url: `/products/${id}/sellerInfo`,
-    method: "get",
-  });
-}
-
-/**
  * 根据分类ID获取商品列表
  */
 export function getProductsByCategory(categoryId) {
@@ -50,16 +40,12 @@ export function getProductsByCategory(categoryId) {
 }
 
 /**
- * 获取商品评价列表
+ * 根据用户id获取此商家的商品列表
  */
-export function getProductReviews(productId, page = 1, size = 10) {
+export function getProductListByUserId() {
   return request({
-    url: `/products/${productId}/reviews`,
+    url: `/products/merchant`,
     method: "get",
-    params: {
-      page,
-      size,
-    },
   });
 }
 
@@ -92,5 +78,18 @@ export function deleteProduct(id) {
   return request({
     url: `/products/${id}`,
     method: "delete",
+  });
+}
+
+/**
+ * 获取商品相关信息
+ */
+export function getProductRelativeInfo(productId) {
+  return request({
+    url: `/products/relativeInfo`,
+    method: "get",
+    params: {
+      productId: productId,
+    },
   });
 }

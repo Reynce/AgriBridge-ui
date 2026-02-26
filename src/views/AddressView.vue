@@ -79,6 +79,8 @@
 </template>
 
 <script setup>
+import Header from "@/components/Common/Header.vue";
+import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { regionData, codeToText } from "element-china-area-data";
@@ -89,7 +91,6 @@ import {
   deleteAddress,
   setDefaultAddress,
 } from "@/api/address";
-import Header from "@/components/Common/Header.vue";
 
 const addressList = ref([]);
 const showAddDialog = ref(false);

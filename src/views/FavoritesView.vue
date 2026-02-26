@@ -1,5 +1,6 @@
 <template>
   <Header />
+  <BottomSideBar />
   <div class="min-h-screen bg-white" style="padding-top: 60px">
     <!-- 顶部导航栏 -->
     <header class="bg-white shadow-sm py-4 px-8 flex items-center justify-between">
@@ -30,26 +31,20 @@
           class="p-2 rounded-full hover:bg-gray-100 bg-blue-100"
           @click="handleSearch(searchKeyword)"
         >
-          <i class="fas fa-bell text-gray-600">搜索</i>
+          <i class="fas fa-search text-gray-600"></i>
+          搜索
         </button>
         <button class="p-2 rounded-full hover:bg-gray-100 bg-blue-100" @click="handleResetSearch">
-          <i class="fas fa-bell text-gray-600">重置</i>
+          <!-- <i class="fas fa-bell text-gray-600"></i> -->
+          重置
         </button>
       </div>
     </header>
 
     <!-- 主内容区 -->
-    <main class="container mx-auto px-8 py-8">
+    <main class="container mx-auto px-8 py-8" style="min-height: 400px">
       <div class="flex justify-between items-center mb-6">
         <p class="text-gray-600">共收藏 {{ collectionData.length }} 件商品</p>
-        <!-- <div class="flex space-x-2">
-          <button class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
-            <i class="fas fa-list mr-2"></i>列表视图
-          </button>
-          <button class="px-4 py-2 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors">
-            <i class="fas fa-th mr-2"></i>网格视图
-          </button>
-        </div> -->
       </div>
 
       <!-- 收藏商品列表 -->
@@ -82,14 +77,14 @@
             <!-- 操作按钮 -->
             <div class="col-span-3 flex flex-col space-y-3 justify-center">
               <button
-                @click="removeFromCollection(item.id)"
+                @click="removeFromCollection(item.productId)"
                 class="!rounded-button whitespace-nowrap flex items-center justify-center px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
               >
                 <i class="fas fa-trash-alt mr-2"></i>
                 取消收藏
               </button>
               <button
-                @click="addToCart(item.productId)"
+                @click="handleAddToCart(item.productId)"
                 class="!rounded-button whitespace-nowrap flex items-center justify-center px-4 py-2 bg-green-600 text-white hover:bg-green-700 transition-colors"
               >
                 <i class="fas fa-shopping-cart mr-2"></i>
@@ -121,7 +116,7 @@
       </div>
 
       <!-- 分页 -->
-      <div v-if="collectionData.length > 0" class="flex justify-center mt-10">
+      <!-- <div v-if="collectionData.length > 0" class="flex justify-center mt-10">
         <div class="flex space-x-2">
           <button
             class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
@@ -145,11 +140,52 @@
             <i class="fas fa-chevron-right"></i>
           </button>
         </div>
-      </div>
+      </div> -->
     </main>
 
     <!-- 底部 -->
     <Footer />
+
+    <!-- SKU选择弹窗 -->
+    <el-dialog
+      v-model="skuDialogVisible"
+      title="选择商品规格"
+      width="400px"
+      :close-on-click-modal="false"
+      align-center
+      draggable
+    >
+      <div v-if="skuList.length > 0">
+        <p style="margin-bottom: 15px; font-weight: bold">请选择规格：</p>
+        <el-radio-group v-model="selectedSku" style="display: block">
+          <div v-for="sku in skuList" :key="sku.id" style="margin-bottom: 10px">
+            <el-radio :label="sku.id" style="width: 100%">
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  width: 100%;
+                "
+              >
+                <span>{{ sku.specification }}</span>
+                <div>
+                  <span style="color: #00c853; font-weight: bold">¥{{ sku.price }}</span>
+                  <span style="margin-left: 10px; color: #999">库存: {{ sku.stock }}</span>
+                </div>
+              </div>
+            </el-radio>
+          </div>
+        </el-radio-group>
+      </div>
+
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="skuDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="confirmAddToCart">确定</el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -157,7 +193,10 @@
 import { ref, onMounted } from "vue";
 import Footer from "@/components/Common/Footer.vue";
 import Header from "@/components/Common/Header.vue";
+import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { cancelFavorite, getFavoriteList, searchByKeyword } from "@/api/favorite";
+import { addToCart as addToCartApi } from "@/api/cart";
+import { getSkuListByProductId } from "@/api/sku"; // 导入SKU API
 import { ElMessage } from "element-plus";
 import { useRouter } from "vue-router";
 
@@ -172,6 +211,12 @@ import { useRouter } from "vue-router";
 
 const collectionData = ref([]); // 收藏列表数据
 const router = useRouter();
+
+// SKU选择相关变量
+const skuDialogVisible = ref(false);
+const selectedSku = ref(null);
+const skuList = ref([]);
+const currentProductId = ref(null);
 
 let searchKeyword = ""; // 搜索关键词
 
@@ -197,12 +242,63 @@ const removeFromCollection = async (id) => {
   }
 };
 
-const addToCart = (productId) => {
-  alert(`已将商品ID: ${productId} 添加到购物车`);
+// 添加商品到购物车（带SKU选择）
+const handleAddToCart = async (productId) => {
+  try {
+    // 获取SKU列表
+    const res = await getSkuListByProductId(productId);
+    if (res && res.code === 200 && res.data && res.data.length > 0) {
+      // 如果有多个SKU，显示选择弹窗
+      if (res.data.length > 1) {
+        skuList.value = res.data;
+        selectedSku.value = res.data[0].id;
+        currentProductId.value = productId;
+        skuDialogVisible.value = true;
+      } else {
+        // 如果只有一个SKU，直接添加到购物车
+        const skuId = res.data[0].id;
+        const cartRes = await addToCartApi(skuId, 1);
+        if (cartRes && cartRes.code === 200) {
+          ElMessage.success("添加购物车成功");
+        } else {
+          ElMessage.error(cartRes.message || "添加购物车失败");
+        }
+      }
+    } else if (res && res.data && res.data.length === 0) {
+      ElMessage.warning("该商品暂无规格可选");
+    } else {
+      ElMessage.error(res.message || "获取商品规格失败");
+    }
+  } catch (error) {
+    console.error("操作失败:", error);
+    ElMessage.error("操作失败");
+  }
+};
+
+// 确认添加到购物车
+const confirmAddToCart = async () => {
+  if (!selectedSku.value) {
+    ElMessage.warning("请选择商品规格");
+    return;
+  }
+
+  try {
+    const res = await addToCartApi(selectedSku.value, 1);
+    if (res && res.code === 200) {
+      ElMessage.success("添加购物车成功");
+      skuDialogVisible.value = false;
+      selectedSku.value = null;
+    } else {
+      ElMessage.error(res.message || "添加购物车失败");
+    }
+  } catch (error) {
+    console.error("添加购物车失败:", error);
+    ElMessage.error("添加购物车失败");
+  }
 };
 
 const viewDetails = (productId) => {
-  alert(`查看商品ID: ${productId} 的详情`);
+  window.open(`/product/${productId}`);
 };
 
 // 跳转到商品列表页面
@@ -234,5 +330,11 @@ body {
 /* 按钮圆角样式 */
 .rounded-button {
   border-radius: 8px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 </style>

@@ -111,11 +111,11 @@
       <!-- 底部固定按钮 -->
       <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 py-4 px-6">
         <button
-          @click="handlePayment"
-          :disabled="!hasInStockItems || !selectedAddress.id"
+          @click="handlePayment()"
+          :disabled="!hasInStockItems || !selectedAddress.id || isPaying"
           class="w-full !rounded-button whitespace-nowrap bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-4 rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          立即支付 ¥{{ total.toFixed(2) }}
+          {{ isPaying ? "支付中..." : `立即支付 ¥${total.toFixed(2)}` }}
         </button>
       </div>
 
@@ -200,7 +200,9 @@ import { ref, computed, onMounted } from "vue";
 import { getCartList } from "@/api/cart";
 import { getSelectList } from "@/api/address";
 import Header from "@/components/Common/Header.vue";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
+import { createOrder } from "@/api/order";
+import { payOrder } from "@/api/pay";
 
 // 地址数据
 const addresses = ref([]);
@@ -216,6 +218,13 @@ const showAddressModal = ref(false);
 
 // 路由实例
 const router = useRouter();
+const route = useRoute();
+
+// 购物车数据
+const cartItems = ref([]);
+
+// 从路由获取选中的商品数据
+const selectedSkuIds = ref<{ skuId: number; quantity: number }[]>([]);
 
 // 格式化手机号
 const formatPhone = (phone: string) => {
@@ -235,9 +244,6 @@ const addNewAddress = () => {
   // 跳转到地址管理页面
   router.push("/address");
 };
-
-// 购物车数据
-const cartItems = ref([]);
 
 // 计算商品总额
 const subtotal = computed(() => {
@@ -260,8 +266,16 @@ const hasInStockItems = computed(() => {
   return cartItems.value.some((item) => item.inStock);
 });
 
+// 添加支付状态变量
+const isPaying = ref(false);
+
 // 处理支付
-const handlePayment = () => {
+const handlePayment = async () => {
+  // 防止重复点击
+  if (isPaying.value) {
+    return;
+  }
+
   if (!hasInStockItems.value) {
     ElMessage.error("购物车中没有有货商品，无法支付");
     return;
@@ -273,22 +287,67 @@ const handlePayment = () => {
     return;
   }
 
-  // 获取有货商品的skuId和quantity
-  const validItems = cartItems.value
-    .filter((item) => item.inStock)
-    .map((item) => ({ skuId: item.skuId, quantity: item.quantity }));
-  console.log("准备支付的商品:", validItems);
-  console.log("总金额:", total.value);
-  console.log("收货地址:", selectedAddress.value);
-  // 这里可以调用实际的支付接口
-  alert(`准备支付 ¥${total.value.toFixed(2)}，请在控制台查看商品信息和收货地址`);
+  // 设置支付状态为正在支付
+  isPaying.value = true;
+
+  try {
+    // 使用从购物车传来的选中商品数据
+    const validItems = selectedSkuIds.value;
+
+    const res = await createOrder(validItems, selectedAddress.value.id);
+    const orderId = res.data.id;
+    if (res && res.code === 200 && orderId) {
+      ElMessage.success("订单已创建");
+      // 根据返回的订单id,进行支付
+      const payRes = await payOrder(orderId);
+      if (payRes && payRes.code === 200) {
+        // 将支付HTML内容插入到页面中，替换当前内容
+        document.body.innerHTML = payRes.data;
+
+        // 触发支付表单自动提交
+        const form = document.querySelector("form");
+        if (form) {
+          form.submit();
+        }
+      }
+    }
+  } catch (error) {
+    console.error("支付过程出错:", error);
+    ElMessage.error("支付失败，请重试");
+  } finally {
+    // 无论成功还是失败，都要恢复按钮状态
+    isPaying.value = false;
+  }
 };
 
 // 加载订单列表内容
 const loadCartItems = async () => {
   const res = await getCartList();
   if (res && res.code === 200) {
-    cartItems.value = res.data;
+    const allCartItems = res.data;
+
+    // 如果从路由参数获取到了选中的SKU ID和数量，则过滤出对应的商品
+    if (selectedSkuIds.value.length > 0) {
+      // 创建一个映射表，方便快速查找
+      const skuMap = new Map(allCartItems.map((item) => [item.skuId, item]));
+
+      // 根据选中的skuId筛选商品，并更新其数量
+      const filteredItems = selectedSkuIds.value
+        .map(({ skuId, quantity }) => {
+          const item = skuMap.get(skuId);
+          if (item) {
+            // 创建副本并更新数量
+            return { ...item, quantity, totalPrice: item.price * quantity };
+          }
+          return null;
+        })
+        .filter(Boolean);
+
+      cartItems.value = filteredItems as any;
+    } else {
+      // 如果没有从路由参数获取到数据，加载全部购物车商品
+      cartItems.value = allCartItems;
+    }
   }
 };
 
@@ -309,9 +368,19 @@ const goBack = () => {
   window.history.back();
 };
 
-onMounted(() => {
-  loadCartItems();
-  loadSelectAddressList();
+onMounted(async () => {
+  // 从路由查询参数获取选中的商品数据
+  if (route.query.paymentData) {
+    try {
+      selectedSkuIds.value = JSON.parse(route.query.paymentData as string);
+    } catch (error) {
+      console.error("解析支付数据失败:", error);
+      selectedSkuIds.value = [];
+    }
+  }
+
+  await loadCartItems();
+  await loadSelectAddressList();
 });
 </script>
 

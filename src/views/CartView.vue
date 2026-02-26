@@ -1,5 +1,6 @@
 <template>
   <Header />
+  <BottomSideBar />
   <div class="min-h-screen bg-gray-50 flex flex-col" style="padding-top: 60px">
     <!-- Header -->
     <header class="bg-white py-4 px-6 shadow-sm fixed left-0 right-0 z-10">
@@ -26,11 +27,35 @@
         </div>
 
         <div v-else>
+          <!-- 全选按钮 -->
+          <div class="p-4 border-b border-gray-100 flex items-center">
+            <label class="flex items-center cursor-pointer">
+              <input
+                type="checkbox"
+                :checked="allSelected"
+                @change="toggleAllSelection"
+                class="mr-2 h-4 w-4 text-green-600 rounded focus:ring-green-500"
+              />
+              <span class="text-gray-700">全选</span>
+            </label>
+            <span class="ml-4 text-gray-600">已选 {{ selectedItemsCount }} 件商品</span>
+          </div>
+
           <div
             v-for="item in cartItems"
             :key="item.id"
             class="border-b border-gray-100 last:border-b-0 p-6 flex items-center"
           >
+            <!-- 选择框 -->
+            <div class="mr-4 flex-shrink-0">
+              <input
+                type="checkbox"
+                :checked="isSelected(item.id)"
+                @change="toggleSelection(item.id)"
+                class="h-4 w-4 text-green-600 rounded focus:ring-green-500"
+              />
+            </div>
+
             <!-- Product Image -->
             <div class="w-20 h-20 rounded-md overflow-hidden flex-shrink-0">
               <img
@@ -93,14 +118,17 @@
     >
       <div class="max-w-6xl mx-auto flex items-center justify-between">
         <div>
-          <span class="text-gray-600">总计：</span>
-          <span class="text-xl font-bold text-green-600">¥{{ totalAmount.toFixed(2) }}</span>
+          <span class="text-gray-600">选中商品总计：</span>
+          <span class="text-xl font-bold text-green-600"
+            >¥{{ selectedTotalAmount.toFixed(2) }}</span
+          >
         </div>
         <button
           @click="checkout"
-          class="!rounded-button whitespace-nowrap bg-green-600 text-white px-6 py-3 font-medium hover:bg-green-700 transition-colors"
+          :disabled="selectedItemsCount === 0"
+          class="!rounded-button whitespace-nowrap bg-green-600 text-white px-6 py-3 font-medium hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          去结算
+          去结算({{ selectedItemsCount }})
         </button>
       </div>
     </footer>
@@ -109,6 +137,7 @@
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
+import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { ref, computed, onMounted } from "vue";
 import { getCartList, updateCart, removeByCartId, clearCart as clearCartApi } from "@/api/cart";
 import { ElMessage } from "element-plus";
@@ -128,21 +157,64 @@ interface CartItem {
 }
 
 let cartItems = ref<CartItem[]>([]);
+const selectedItems = ref<number[]>([]); // 存储选中的项目ID
 
 // 加载购物车列表
 const loadCartList = async () => {
   const res = await getCartList();
   if (res && res.data) {
     cartItems.value = res.data;
+    // 默认全选
+    selectedItems.value = cartItems.value.map((item) => item.id);
   }
 };
 
-// Calculate total amount
-const totalAmount = computed(() => {
-  return cartItems.value.reduce((sum, item) => sum + item.totalPrice, 0);
+// 计算属性：是否全选
+const allSelected = computed(() => {
+  return cartItems.value.length > 0 && selectedItems.value.length === cartItems.value.length;
 });
 
-// Update quantity methods
+// 计算属性：选中项目的数量
+const selectedItemsCount = computed(() => {
+  return selectedItems.value.length;
+});
+
+// 计算选中项目的总价
+const selectedTotalAmount = computed(() => {
+  return cartItems.value
+    .filter((item) => isSelected(item.id))
+    .reduce((sum, item) => sum + item.totalPrice, 0);
+});
+
+// 判断某项是否被选中
+const isSelected = (id: number) => {
+  return selectedItems.value.includes(id);
+};
+
+// 切换某项的选择状态
+const toggleSelection = (id: number) => {
+  const index = selectedItems.value.indexOf(id);
+  if (index > -1) {
+    // 如果已选中，则取消选中
+    selectedItems.value.splice(index, 1);
+  } else {
+    // 如果未选中，则选中
+    selectedItems.value.push(id);
+  }
+};
+
+// 切换全选状态
+const toggleAllSelection = () => {
+  if (allSelected.value) {
+    // 如果当前是全选，则取消全选
+    selectedItems.value = [];
+  } else {
+    // 否则全选
+    selectedItems.value = cartItems.value.map((item) => item.id);
+  }
+};
+
+// 更新数量的方法
 const updateQuantity = async (item: CartItem) => {
   if (item.quantity < 1) {
     item.quantity = 1;
@@ -179,6 +251,12 @@ const removeItem = async (itemId: number) => {
     const index = cartItems.value.findIndex((item) => item.id === itemId);
     if (index !== -1) {
       cartItems.value.splice(index, 1);
+
+      // 如果移除的是选中项，则从选中列表中也移除
+      const selectedIndex = selectedItems.value.indexOf(itemId);
+      if (selectedIndex > -1) {
+        selectedItems.value.splice(selectedIndex, 1);
+      }
     }
   }
 };
@@ -189,6 +267,7 @@ const clearCart = async () => {
   if (res && res.code === 200) {
     ElMessage.success("清空成功");
     cartItems.value = [];
+    selectedItems.value = [];
   }
 };
 
@@ -198,12 +277,28 @@ const goBack = () => {
 };
 
 // 前往支付
-const checkout = () => {
-  if (cartItems.value.length === 0) {
-    ElMessage.error("购物车为空");
+const checkout = async () => {
+  if (selectedItems.value.length === 0) {
+    ElMessage.error("请至少选择一件商品");
     return;
   }
-  router.push("pay");
+
+  // 获取选中的商品
+  const selectedCartItems = cartItems.value.filter((item) => isSelected(item.id));
+
+  // 构造支付所需的数据
+  const paymentData = selectedCartItems.map((item) => ({
+    skuId: item.skuId,
+    quantity: item.quantity,
+  }));
+
+  // 跳转到支付页面并传递数据
+  router.push({
+    path: "/pay",
+    query: {
+      paymentData: JSON.stringify(paymentData),
+    },
+  });
 };
 
 onMounted(() => {

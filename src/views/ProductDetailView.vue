@@ -174,6 +174,7 @@
     <!-- 底部操作栏 -->
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex h-20 z-50">
       <button
+        @click="openChat()"
         class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
       >
         <i class="fas fa-comment-alt text-gray-500 group-hover:text-green-500 text-xl mb-1"></i>
@@ -209,11 +210,25 @@
         <span class="text-white font-medium text-lg">加入购物车</span>
       </button>
     </footer>
+
+    <!-- 客服聊天弹窗 -->
+    <div
+      v-if="showChat"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+    >
+      <CustomerServiceChat
+        :user-id="currentUserId"
+        :target-type="chatTargetType"
+        :target-id="chatTargetId"
+        @close="showChat = false"
+      />
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
+import CustomerServiceChat from "@/components/Chat/CustomerServiceChat.vue";
 import ProductComments from "@/components/ProductDetail/Comments.vue"; // 导入评论组件
 import { ref, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -221,8 +236,12 @@ import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Autoplay } from "swiper/modules";
 import { getProductDetail } from "@/api/product";
 import { addToCart as addToCartApi } from "@/api/cart";
+import { addFavorite, cancelFavorite } from "@/api/favorite";
 import { ElMessage } from "element-plus";
 import BottomSideBar from "@/components/Common/BottomSideBar.vue";
+import { useUserStore } from "@/stores/userStore"; // 如果需要获取用户信息
+
+const userStore = useUserStore();
 
 // 使用 route 获取参数
 const route = useRoute();
@@ -255,7 +274,8 @@ interface Product {
   imageUrls: string[];
   mainImageUrl: string;
   skus: Sku[];
-  sellerId: number;
+  sallerId: number;
+  merchantId: number;
   hasFavorited: boolean;
   [key: string]: any;
 }
@@ -271,8 +291,26 @@ const currentImage = ref<string>("");
 const currentImages = ref<string[]>([]);
 const currentIndex = ref<number>(0);
 
+// 客服聊天相关数据
+const currentUserId = userStore.id; // 从 store 或 token 获取
+const showChat = ref(false);
+const chatTargetType = ref("");
+const chatTargetId = ref("");
+
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
+
+// 打开客服聊天窗口
+const openChat = () => {
+  if (!product.value) {
+    ElMessage.warning("请先加载商品信息");
+    return;
+  }
+  // targetType 为 'merchant'，targetId 为商家ID
+  chatTargetType.value = "merchant";
+  chatTargetId.value = product.value.sallerId.toString(); // 确保是字符串
+  showChat.value = true;
+};
 
 // 选择SKU
 const selectSku = (index: number) => {
@@ -309,15 +347,46 @@ const addToCart = async () => {
 };
 
 // 切换收藏状态
-const toggleFavorite = () => {
-  if (product.value) {
+const toggleFavorite = async () => {
+  if (!product.value) return;
+
+  try {
+    let res;
+    if (isFavorite.value) {
+      // 如果当前已收藏，则取消收藏
+      res = await cancelFavorite(product.value.id);
+      if (res && res.code === 200) {
+        isFavorite.value = false;
+        product.value.hasFavorited = false;
+        ElMessage.success("已取消收藏");
+      } else {
+        // 请求失败，恢复原状态
+        isFavorite.value = true;
+        product.value.hasFavorited = true;
+        ElMessage.error(res?.msg || "取消收藏失败");
+      }
+    } else {
+      // 如果当前未收藏，则添加收藏
+      res = await addFavorite(product.value.id);
+      if (res && res.code === 200) {
+        isFavorite.value = true;
+        product.value.hasFavorited = true;
+        ElMessage.success("已收藏此商品");
+      } else {
+        // 请求失败，恢复原状态
+        isFavorite.value = false;
+        product.value.hasFavorited = false;
+        ElMessage.error(res?.msg || "收藏失败");
+      }
+    }
+  } catch (error) {
+    console.error("收藏操作失败:", error);
+    // 操作失败，恢复原状态
     isFavorite.value = !isFavorite.value;
-    product.value.hasFavorited = isFavorite.value;
-    const message = isFavorite.value ? "已收藏此商品" : "已取消收藏";
-    ElMessage.success(message);
+    product.value.hasFavorited = !isFavorite.value;
+    ElMessage.error("网络错误，请稍后重试");
   }
 };
-
 // 返回首页
 const goBack = () => {
   // window.history.back();

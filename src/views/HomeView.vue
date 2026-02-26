@@ -3,16 +3,99 @@ import Header from "../components/Common/Header.vue";
 import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { ref, onMounted } from "vue";
 import { getProductOverviewList } from "@/api/product";
+import { addToCart } from "@/api/cart";
+import { getSkuListByProductId } from "@/api/sku"; // 导入SKU API
 import { useRouter } from "vue-router";
+import { ElMessage, ElDialog, ElRadioGroup, ElRadio, ElButton } from "element-plus";
 
 const router = useRouter();
 const products = ref([]);
+const skuDialogVisible = ref(false);
+const selectedSku = ref(null);
+const skuList = ref([]);
+const currentProductId = ref(null);
 
-const goToProductDetailPage = (productId) => {
-  router.push(`/product/${productId}`);
-};
+// 打开商品详情页
 const openProductDetailPage = (productId) => {
   window.open(`/product/${productId}`, "_blank");
+};
+
+// 显示SKU选择弹窗
+const showSkuSelection = async (productId) => {
+  try {
+    currentProductId.value = productId;
+    const res = await getSkuListByProductId(productId);
+    if (res && res.code === 200) {
+      skuList.value = res.data || [];
+      if (skuList.value.length > 0) {
+        // 默认选择第一个SKU
+        selectedSku.value = skuList.value[0].id;
+        skuDialogVisible.value = true;
+      } else {
+        ElMessage.warning("该商品暂无规格可选");
+      }
+    } else {
+      ElMessage.error(res.message || "获取商品规格失败");
+    }
+  } catch (error) {
+    console.error("获取商品规格失败:", error);
+    ElMessage.error("获取商品规格失败");
+  }
+};
+
+// 添加商品到购物车
+const handleAddToCart = async (productId) => {
+  try {
+    // 获取SKU列表
+    const res = await getSkuListByProductId(productId);
+    if (res && res.code === 200 && res.data && res.data.length > 0) {
+      // 如果有多个SKU，显示选择弹窗
+      if (res.data.length > 1) {
+        skuList.value = res.data;
+        selectedSku.value = res.data[0].id;
+        currentProductId.value = productId;
+        skuDialogVisible.value = true;
+      } else {
+        // 如果只有一个SKU，直接添加到购物车
+        const skuId = res.data[0].id;
+        const cartRes = await addToCart(skuId, 1);
+        if (cartRes && cartRes.code === 200) {
+          ElMessage.success("添加购物车成功");
+        } else {
+          ElMessage.error(cartRes.message || "添加购物车失败");
+        }
+      }
+    } else if (res && res.data && res.data.length === 0) {
+      ElMessage.warning("该商品暂无规格可选");
+    } else {
+      ElMessage.error(res.message || "获取商品规格失败");
+    }
+  } catch (error) {
+    console.error("操作失败:", error);
+    ElMessage.error("操作失败");
+  }
+};
+
+// 确认添加到购物车
+const confirmAddToCart = async () => {
+  if (!selectedSku.value) {
+    ElMessage.warning("请选择商品规格");
+    return;
+  }
+
+  try {
+    const res = await addToCart(selectedSku.value, 1);
+    if (res && res.code === 200) {
+      ElMessage.success("添加购物车成功");
+      skuDialogVisible.value = false;
+      selectedSku.value = null;
+    } else {
+      ElMessage.error(res.message || "添加购物车失败");
+    }
+  } catch (error) {
+    console.error("添加购物车失败:", error);
+    ElMessage.error("添加购物车失败");
+  }
 };
 
 onMounted(async () => {
@@ -79,7 +162,9 @@ onMounted(async () => {
               <div class="product-footer">
                 <span class="product-price">¥{{ product.minPrice }}</span>
                 <div style="display: flex; gap: 10px">
-                  <button class="add-to-cart-btn">加入购物车</button>
+                  <button class="add-to-cart-btn" @click="handleAddToCart(product.id)">
+                    加入购物车
+                  </button>
                   <button
                     class="add-to-cart-btn"
                     style="background-color: dodgerblue"
@@ -97,9 +182,48 @@ onMounted(async () => {
 
     <!-- 页脚 -->
     <footer class="footer">
-      <p>© 2024 助农销售服务平台 | 让优质农产品走进千家万户</p>
+      <p>© 2026 助农销售服务平台 | 让优质农产品走进千家万户</p>
     </footer>
   </div>
+
+  <!-- SKU选择弹窗 -->
+  <el-dialog
+    v-model="skuDialogVisible"
+    title="选择商品规格"
+    width="400px"
+    :close-on-click-modal="false"
+  >
+    <div v-if="skuList.length > 0">
+      <p style="margin-bottom: 15px; font-weight: bold">请选择规格：</p>
+      <el-radio-group v-model="selectedSku" style="display: block">
+        <div v-for="sku in skuList" :key="sku.id" style="margin-bottom: 10px">
+          <el-radio :label="sku.id" style="width: 100%">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                width: 100%;
+              "
+            >
+              <span>{{ sku.specification }}</span>
+              <div>
+                <span style="color: #00c853; font-weight: bold">¥{{ sku.price }}</span>
+                <span style="margin-left: 10px; color: #999">库存: {{ sku.stock }}</span>
+              </div>
+            </div>
+          </el-radio>
+        </div>
+      </el-radio-group>
+    </div>
+
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="skuDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmAddToCart">确定</el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
