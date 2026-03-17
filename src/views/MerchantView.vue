@@ -7,7 +7,7 @@
     <div class="flex flex-1">
       <!-- 固定侧边栏 -->
       <aside
-        class="fixed top-16 left-0 w-64 h-[calc(100vh-4rem)] bg-green-700 text-white flex flex-col overflow-y-auto"
+        class="fixed top-16 left-0 w-50 h-[calc(100vh-4rem)] bg-green-700 text-white flex flex-col overflow-y-auto"
       >
         <nav class="mt-6 flex-1">
           <ul class="space-y-1 px-4">
@@ -27,20 +27,6 @@
             </li>
             <li>
               <router-link
-                :to="{ name: 'TraceabilityManagement' }"
-                class="flex items-center space-x-3 p-3 rounded-lg"
-                :class="
-                  isActiveRoute('TraceabilityManagement')
-                    ? 'bg-white text-green-700'
-                    : 'hover:bg-green-600 transition-colors'
-                "
-              >
-                <i class="fas fa-search-location"></i>
-                <span>溯源管理</span>
-              </router-link>
-            </li>
-            <li>
-              <router-link
                 :to="{ name: 'LogisticsManagement' }"
                 class="flex items-center space-x-3 p-3 rounded-lg"
                 :class="
@@ -53,7 +39,7 @@
                 <span>订单物流</span>
               </router-link>
             </li>
-            <li>
+            <!-- <li>
               <router-link
                 :to="{ name: 'ProductionStatistics' }"
                 class="flex items-center space-x-3 p-3 rounded-lg"
@@ -66,7 +52,7 @@
                 <i class="fas fa-chart-line"></i>
                 <span>生产记录与统计</span>
               </router-link>
-            </li>
+            </li> -->
             <li>
               <router-link
                 :to="{ name: 'KnowledgeBaseQuery' }"
@@ -81,18 +67,31 @@
                 <span>农业知识库查询</span>
               </router-link>
             </li>
-
             <li>
               <router-link
-                :to="{ name: 'MerchantChat' }"
+                :to="{ name: 'MerchantReview' }"
                 class="flex items-center space-x-3 p-3 rounded-lg"
                 :class="
-                  isActiveRoute('MerchantChat')
+                  isActiveRoute('MerchantReview')
                     ? 'bg-white text-green-700'
                     : 'hover:bg-green-600 transition-colors'
                 "
               >
-                <i class="fas fa-book"></i>
+                <i class="fas fa-star"></i>
+                <span>评价管理</span>
+              </router-link>
+            </li>
+            <li>
+              <router-link
+                :to="{ name: 'MerchantService' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('MerchantService')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-headset"></i>
                 <span>客服中心</span>
               </router-link>
             </li>

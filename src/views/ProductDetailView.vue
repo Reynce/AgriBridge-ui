@@ -92,7 +92,7 @@
             <div class="prose max-w-none text-gray-700" v-html="product.description"></div>
           </div>
           <!-- 商家信息 -->
-          <div class="border-t border-b border-gray-200 py-6 mb-8">
+          <!-- <div class="border-t border-b border-gray-200 py-6 mb-8">
             <h3 class="font-medium text-gray-900 mb-4 text-lg">商家信息</h3>
             <div class="flex items-center">
               <div class="bg-gray-200 border-2 border-dashed rounded-xl w-20 h-20" />
@@ -111,12 +111,15 @@
                 进店逛逛
               </button>
             </div>
-          </div>
+          </div> -->
         </div>
       </div>
 
       <!-- 评论组件 -->
       <ProductComments :product-id="productId" @open-image-preview="handleOpenImagePreview" />
+
+      <!-- 溯源信息 -->
+      <TraceabilityPreview :product-info="{}" :trace-data="traceData" :validate-all="true" />
     </main>
 
     <!-- 图片预览弹窗 -->
@@ -174,7 +177,7 @@
     <!-- 底部操作栏 -->
     <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex h-20 z-50">
       <button
-        @click="openChat()"
+        @click="showChat = true"
         class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
       >
         <i class="fas fa-comment-alt text-gray-500 group-hover:text-green-500 text-xl mb-1"></i>
@@ -210,25 +213,18 @@
         <span class="text-white font-medium text-lg">加入购物车</span>
       </button>
     </footer>
-
-    <!-- 客服聊天弹窗 -->
-    <div
-      v-if="showChat"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-    >
-      <CustomerServiceChat
-        :user-id="currentUserId"
-        :target-type="chatTargetType"
-        :target-id="chatTargetId"
-        @close="showChat = false"
-      />
-    </div>
   </div>
+  <MerchantCustomerServiceChat
+    v-if="product"
+    v-model="showChat"
+    :user-id="currentUserId"
+    :merchant-id="product.sallerId"
+    merchant-name="XX商店"
+  />
 </template>
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
-import CustomerServiceChat from "@/components/Chat/CustomerServiceChat.vue";
 import ProductComments from "@/components/ProductDetail/Comments.vue"; // 导入评论组件
 import { ref, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -240,20 +236,33 @@ import { addFavorite, cancelFavorite } from "@/api/favorite";
 import { ElMessage } from "element-plus";
 import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { useUserStore } from "@/stores/userStore"; // 如果需要获取用户信息
+import MerchantCustomerServiceChat from "@/components/chat/MerchantCustomerServiceChat.vue";
+import TraceabilityPreview from "@/components/Traceability/TraceabilityPreview.vue";
+// 引入Swiper样式
+import "swiper/css";
+import "swiper/css/pagination";
+import { getTraceabilityByProductId } from "@/api/traceability";
+
+const showChat = ref(false);
 
 const userStore = useUserStore();
+const currentUserId = userStore.id; // 从用户认证信息获取
 
 // 使用 route 获取参数
 const route = useRoute();
 const productId = parseInt(route.params.id as string);
+const traceData = ref({});
 
 const router = useRouter();
 
-// 引入Swiper样式
-import "swiper/css";
-import "swiper/css/pagination";
+const loadTraceData = async () => {
+  const res = await getTraceabilityByProductId(productId);
+  if (res?.code === 200 && res.data) {
+    traceData.value = res.data;
+  }
+};
 
-// 规划
+// 规格
 interface Sku {
   id: number;
   specification: string;
@@ -291,26 +300,8 @@ const currentImage = ref<string>("");
 const currentImages = ref<string[]>([]);
 const currentIndex = ref<number>(0);
 
-// 客服聊天相关数据
-const currentUserId = userStore.id; // 从 store 或 token 获取
-const showChat = ref(false);
-const chatTargetType = ref("");
-const chatTargetId = ref("");
-
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
-
-// 打开客服聊天窗口
-const openChat = () => {
-  if (!product.value) {
-    ElMessage.warning("请先加载商品信息");
-    return;
-  }
-  // targetType 为 'merchant'，targetId 为商家ID
-  chatTargetType.value = "merchant";
-  chatTargetId.value = product.value.sallerId.toString(); // 确保是字符串
-  showChat.value = true;
-};
 
 // 选择SKU
 const selectSku = (index: number) => {
@@ -459,7 +450,8 @@ onMounted(() => {
 });
 
 // 监听键盘事件
-onMounted(() => {
+onMounted(async () => {
+  await loadTraceData();
   const handleKeyDown = (e: KeyboardEvent) => {
     if (!showImagePreview.value) return;
 

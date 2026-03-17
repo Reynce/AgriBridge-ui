@@ -153,18 +153,30 @@
               </td>
               <td class="py-4 px-4">
                 <div class="flex space-x-2">
+                  <!-- 编辑按钮 -->
                   <button
                     class="text-green-600 hover:text-green-800"
                     @click="openEditProductModal(product.id)"
+                    title="编辑商品信息"
                   >
                     <i class="fas fa-edit"></i>
+                  </button>
+                  <!-- 溯源管理按钮 -->
+                  <button
+                    class="text-blue-600 hover:text-blue-800"
+                    @click="goToTraceability(product.id)"
+                    title="溯源管理"
+                  >
+                    <i class="fas fa-qrcode"></i>
                   </button>
                   <!-- <button class="text-blue-600 hover:text-blue-800">
                     <i class="fas fa-eye"></i>
                   </button> -->
+                  <!-- 删除按钮 -->
                   <button
                     class="text-red-600 hover:text-red-800"
                     @click="handleDeleteProduct(product.id)"
+                    title="删除商品"
                   >
                     <i class="fas fa-trash"></i>
                   </button>
@@ -424,12 +436,11 @@ import {
   getProductRelativeInfo,
   updateProduct,
 } from "@/api/product";
-import Header from "@/components/Common/Header.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ref, onMounted, computed } from "vue";
 import { uploadFile } from "@/api/upload";
-
-// 新增：分类相关
+import { useRouter } from "vue-router";
+// 分类相关
 import { getCategoryTree } from "@/api/category";
 
 interface CategoryNode {
@@ -442,6 +453,12 @@ interface CategoryNode {
 
 const categoryTree = ref<CategoryNode[]>([]);
 const loadingCategories = ref(false);
+
+const router = useRouter();
+// 跳转溯源信息管理页
+const goToTraceability = (productId: number) => {
+  router.push({ name: "TraceabilityManagement", params: { id: productId } });
+};
 
 const loadCategoryTree = async () => {
   loadingCategories.value = true;

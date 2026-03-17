@@ -1,0 +1,127 @@
+<template>
+  <Header />
+  <div class="min-h-screen bg-gray-50 flex flex-col">
+    <!-- 固定头部高度，避免遮挡内容 -->
+    <div class="fixed top-0 left-0 right-0 h-16 z-10 bg-white shadow-md"></div>
+
+    <div class="flex flex-1">
+      <!-- 固定侧边栏 -->
+      <aside
+        class="fixed top-16 left-0 w-64 h-[calc(100vh-4rem)] bg-green-700 text-white flex flex-col overflow-y-auto"
+      >
+        <nav class="mt-6 flex-1">
+          <ul class="space-y-1 px-4">
+            <li>
+              <router-link
+                :to="{ name: 'RequestCreate' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('RequestCreate')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-box-open"></i>
+                <span>求购创建</span>
+              </router-link>
+            </li>
+            <li>
+              <router-link
+                :to="{ name: 'MyRequest' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('MyRequest')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-search-location"></i>
+                <span>我的求购</span>
+              </router-link>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+
+      <!-- 主内容区域，可滚动 -->
+      <main class="ml-64 pt-16 flex-1 p-6 overflow-y-auto max-h-screen">
+        <router-view></router-view>
+      </main>
+    </div>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import Header from "@/components/Common/Header.vue";
+import { useRoute } from "vue-router";
+
+const route = useRoute();
+
+// 检查当前路由是否激活
+const isActiveRoute = (routeName: string) => {
+  return route.name === routeName;
+};
+</script>
+
+<style scoped>
+/* 保持原有的样式 */
+.bg-green-700 {
+  background-color: #166534;
+}
+
+.bg-green-600 {
+  background-color: #15803d;
+}
+
+.hover\:bg-green-600:hover {
+  background-color: #166534;
+}
+
+.hover\:bg-green-500:hover {
+  background-color: #15803d;
+}
+
+.text-green-600 {
+  color: #15803d;
+}
+
+.border-green-600 {
+  border-color: #15803d;
+}
+
+.bg-green-100 {
+  background-color: #dcfce7;
+}
+
+.text-green-800 {
+  color: #166534;
+}
+
+.text-green-700 {
+  color: #15803d;
+}
+
+.hover\:bg-green-200:hover {
+  background-color: #bbf7d0;
+}
+
+.hover\:bg-green-800:hover {
+  background-color: #166534;
+}
+
+/* 添加活动状态样式 */
+.router-link-active,
+.router-link-exact-active {
+  background-color: white !important;
+  color: #166534 !important;
+}
+
+/* Additional custom styles */
+.rounded-button {
+  border-radius: 0.5rem;
+}
+
+.whitespace-nowrap {
+  white-space: nowrap;
+}
+</style>

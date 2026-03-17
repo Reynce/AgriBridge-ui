@@ -1,6 +1,7 @@
 <script setup>
 import Header from "../components/Common/Header.vue";
 import BottomSideBar from "@/components/Common/BottomSideBar.vue";
+import RecommendationCarousel from "@/components/Common/RecommendationCarousel.vue";
 import { ref, onMounted } from "vue";
 import { getProductOverviewList } from "@/api/product";
 import { addToCart } from "@/api/cart";
@@ -115,6 +116,7 @@ onMounted(async () => {
   <Header />
   <!-- 右下侧边栏 -->
   <BottomSideBar />
+
   <div class="agri-home" style="padding-top: 80px">
     <!-- 主内容区域 -->
     <main class="main-content">
@@ -140,9 +142,11 @@ onMounted(async () => {
         </div>
       </section>
 
+      <RecommendationCarousel />
+
       <!-- 商品列表区域 -->
       <section class="product-section">
-        <h2 class="section-title">热销商品</h2>
+        <h2 class="section-title">商品浏览</h2>
         <div class="product-list">
           <div v-for="product in products" :key="product.id" class="product-item">
             <div class="product-image" @click="openProductDetailPage(product.id)">
@@ -364,6 +368,7 @@ onMounted(async () => {
   position: relative;
   overflow: hidden;
   height: 200px;
+  cursor: pointer;
 }
 
 .product-cover {

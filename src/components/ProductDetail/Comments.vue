@@ -1,34 +1,34 @@
 <template>
   <div class="mt-12">
     <!-- 评分统计 -->
-    <!-- <div v-if="reviewSummary" class="bg-gray-50 rounded-lg p-6 mb-8">
+    <div v-if="reviewSummary" class="bg-gray-50 rounded-lg p-6 mb-8">
       <div class="flex items-center justify-between">
-        <div class="flex items-center">
-          <div class="text-center mr-8">
-            <div class="text-3xl font-bold text-gray-900">
-              {{ reviewSummary.averageRating }}
+        <div class="flex items-center flex-1">
+          <div class="text-center mr-12">
+            <div class="text-4xl font-bold text-gray-900">
+              {{ reviewSummary.averageRating || "0.0" }}
             </div>
-            <div class="flex items-center mt-1">
+            <div class="flex items-center mt-2 justify-center">
               <div class="flex text-yellow-400">
                 <i
                   v-for="star in 5"
                   :key="star"
                   :class="[
                     'fas fa-star',
-                    star <= Math.floor(reviewSummary.averageRating)
+                    star <= Math.floor(reviewSummary.averageRating || 0)
                       ? 'text-yellow-400'
                       : 'text-gray-300',
                   ]"
                 ></i>
               </div>
             </div>
-            <div class="text-sm text-gray-600 mt-1">{{ reviewSummary.totalReviews }} 条评价</div>
+            <div class="text-sm text-gray-500 mt-2">{{ reviewSummary.totalReviews }} 条评价</div>
           </div>
 
-          <div class="flex-1">
-            <div v-for="n in 5" :key="n" class="flex items-center mb-1">
-              <span class="text-sm text-gray-600 w-8">{{ 6 - n }}</span>
-              <div class="flex-1 mx-2 h-2 bg-gray-200 rounded-full overflow-hidden">
+          <div class="flex-1 max-w-md">
+            <div v-for="n in 5" :key="n" class="flex items-center mb-1.5">
+              <span class="text-xs text-gray-500 w-10">{{ 6 - n }} 星</span>
+              <div class="flex-1 mx-3 h-2 bg-gray-200 rounded-full overflow-hidden">
                 <div
                   class="h-full bg-yellow-400"
                   :style="{
@@ -36,27 +36,27 @@
                   }"
                 ></div>
               </div>
-              <span class="text-sm text-gray-500 w-8 text-right">{{ getRatingCount(6 - n) }}</span>
+              <span class="text-xs text-gray-400 w-12 text-right">{{ getRatingCount(6 - n) }}</span>
             </div>
           </div>
         </div>
 
-        <div class="text-sm">
-          <div class="flex items-center mb-2">
-            <span class="inline-block w-3 h-3 bg-green-500 rounded-full mr-2"></span>
-            <span class="text-gray-600">好评: {{ reviewSummary.positiveReviews }}</span>
+        <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex flex-col justify-center min-w-[140px]">
+          <div class="flex items-center mb-3">
+            <span class="inline-block w-2.5 h-2.5 bg-green-500 rounded-full mr-3"></span>
+            <span class="text-sm text-gray-600">好评: {{ reviewSummary.positiveReviews }}</span>
           </div>
-          <div class="flex items-center mb-2">
-            <span class="inline-block w-3 h-3 bg-yellow-500 rounded-full mr-2"></span>
-            <span class="text-gray-600">中评: {{ reviewSummary.neutralReviews }}</span>
+          <div class="flex items-center mb-3">
+            <span class="inline-block w-2.5 h-2.5 bg-yellow-500 rounded-full mr-3"></span>
+            <span class="text-sm text-gray-600">中评: {{ reviewSummary.neutralReviews }}</span>
           </div>
           <div class="flex items-center">
-            <span class="inline-block w-3 h-3 bg-red-500 rounded-full mr-2"></span>
-            <span class="text-gray-600">差评: {{ reviewSummary.negativeReviews }}</span>
+            <span class="inline-block w-2.5 h-2.5 bg-red-500 rounded-full mr-3"></span>
+            <span class="text-sm text-gray-600">差评: {{ reviewSummary.negativeReviews }}</span>
           </div>
         </div>
       </div>
-    </div> -->
+    </div>
 
     <h3 class="text-xl font-bold text-gray-900 mb-6 pb-3 border-b border-gray-200">
       用户评价 ({{ commentData?.total || 0 }})

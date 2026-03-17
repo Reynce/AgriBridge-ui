@@ -76,19 +76,51 @@
               </router-link>
             </li>
 
+            <!-- 商家管理 -->
+            <li>
+              <router-link
+                :to="{ name: 'MerchantManagement' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('MerchantManagement')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-store"></i>
+                <span>商家管理</span>
+              </router-link>
+            </li>
+
             <!-- 知识库管理 -->
             <li>
               <router-link
-                :to="{ name: 'Backstage_KnowledgeBase' }"
+                :to="{ name: 'KnowledgeManagement' }"
                 class="flex items-center space-x-3 p-3 rounded-lg"
                 :class="
-                  isActiveRoute('Backstage_KnowledgeBase')
+                  isActiveRoute('KnowledgeManagement')
                     ? 'bg-white text-green-700'
                     : 'hover:bg-green-600 transition-colors'
                 "
               >
                 <i class="fas fa-book"></i>
                 <span>知识库管理</span>
+              </router-link>
+            </li>
+
+            <!-- 评价管理 -->
+            <li>
+              <router-link
+                :to="{ name: 'ReviewManagementAdmin' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('ReviewManagementAdmin')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-star"></i>
+                <span>评价管理</span>
               </router-link>
             </li>
           </ul>

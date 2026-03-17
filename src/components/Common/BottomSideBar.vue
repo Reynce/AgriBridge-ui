@@ -1,3 +1,4 @@
+<!-- src/components/Common/BottomSideBar.vue -->
 <template>
   <div class="fixed-sidebar">
     <ul class="sidebar-menu">
@@ -11,9 +12,9 @@
         </router-link>
       </li>
 
-      <!-- 客服 -->
+      <!-- 客服 - 修改为触发弹窗 -->
       <li class="sidebar-item">
-        <a href="javascript:void(0)" class="sidebar-link" @click="openChat('admin', 1)">
+        <a href="javascript:void(0)" class="sidebar-link" @click="openCustomerService">
           <div class="icon-container">
             <i class="fas fa-headset sidebar-icon"></i>
           </div>
@@ -45,40 +46,48 @@
     </ul>
 
     <!-- 客服聊天弹窗 -->
-    <div
-      v-if="showChat"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-    >
-      <CustomerServiceChat
-        :user-id="currentUserId"
-        :target-type="chatTargetType"
-        :target-id="chatTargetId"
-        @close="showChat = false"
-      />
-    </div>
+    <CustomerServiceChat
+      v-model="showCustomerService"
+      :user-id="currentUserId"
+      @close="showCustomerService = false"
+    />
   </div>
 </template>
 
 <script setup>
 import CustomerServiceChat from "@/components/Chat/CustomerServiceChat.vue";
-import { ref, onMounted } from "vue";
-import { useUserStore } from "@/stores/userStore"; // 如果需要获取用户信息
+import { ref, onMounted, computed } from "vue";
+import { useUserStore } from "@/stores/userStore";
+import { ElMessage } from "element-plus";
 
 const userStore = useUserStore();
 
 // 购物车商品数量
 const cartItemCount = ref(0);
 
-// 客服聊天相关数据
-const currentUserId = userStore.id; // 从 store 或 token 获取
-const showChat = ref(false);
-const chatTargetType = ref("");
-const chatTargetId = ref("");
+// 客服弹窗控制
+const showCustomerService = ref(false);
 
-const openChat = (type, id) => {
-  chatTargetType.value = type;
-  chatTargetId.value = id;
-  showChat.value = true;
+// 使用计算属性确保获取最新的用户ID
+const currentUserId = computed(() => {
+  return userStore.id?.toString() || "";
+});
+
+// 打开客服弹窗
+const openCustomerService = () => {
+  // 检查用户是否已登录
+  if (!userStore.isLogin) {
+    ElMessage.warning("请先登录后再联系客服");
+    return;
+  }
+
+  // 检查用户ID是否有效
+  if (!currentUserId.value) {
+    ElMessage.error("用户信息异常，请重新登录");
+    return;
+  }
+
+  showCustomerService.value = true;
 };
 
 // 可以在这里添加获取购物车数量的逻辑
@@ -123,7 +132,7 @@ onMounted(() => {
 }
 
 .sidebar-link:hover {
-  color: #409eff;
+  color: #059669; /* 改为绿色 */
   transform: translateY(-2px);
 }
 
@@ -141,9 +150,9 @@ onMounted(() => {
 }
 
 .sidebar-link:hover .icon-container {
-  background-color: #409eff;
+  background-color: #059669; /* 绿色主题 */
   color: white;
-  box-shadow: 0 4px 15px rgba(64, 158, 255, 0.3);
+  box-shadow: 0 4px 15px rgba(5, 150, 105, 0.3); /* 绿色阴影 */
 }
 
 .sidebar-icon {
@@ -176,6 +185,6 @@ onMounted(() => {
 }
 
 .sidebar-link:hover .icon-text {
-  color: #409eff;
+  color: #059669; /* 绿色主题 */
 }
 </style>

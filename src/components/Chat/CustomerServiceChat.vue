@@ -1,216 +1,217 @@
-<!-- src/components/Chat/CustomerServiceChat.vue -->
 <template>
-  <div
-    class="customer-service-chat w-full max-w-2xl mx-auto bg-white rounded-lg shadow-sm flex flex-col h-[600px]"
+  <el-dialog
+    @close="handleClose"
+    v-model="visible"
+    title="在线客服"
+    width="800px"
+    :close-on-click-modal="false"
   >
-    <!-- 聊天头部 -->
-    <div class="bg-green-600 text-white p-4 flex items-center justify-between">
-      <h3 class="font-bold text-lg">
-        {{ targetType === "merchant" ? "联系商家" : "联系客服" }}
-      </h3>
-      <button @click="closeChat" class="text-white hover:text-gray-200">
-        <i class="fas fa-times"></i>
-      </button>
-    </div>
-
-    <!-- 聊天消息区域 -->
-    <div ref="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50">
-      <div
-        v-for="(msg, index) in messages"
-        :key="index"
-        class="flex"
-        :class="{
-          'justify-end': msg.senderId === userId,
-          'justify-start': msg.senderId !== userId,
-        }"
-      >
+    <div class="h-[500px] flex flex-col">
+      <div class="flex-1 bg-gray-100 rounded p-4 overflow-y-auto mb-4">
         <div
-          class="max-w-xs px-4 py-2 rounded-lg"
-          :class="{
-            'bg-blue-100 text-gray-800': msg.senderId === userId,
-            'bg-white border border-gray-200 text-gray-700': msg.senderId !== userId,
-            'text-sm italic text-gray-500':
-              msg.messageType === 'system' &&
-              (msg.content === 'typing' || msg.content === 'stop_typing'),
-          }"
+          v-for="(msg, index) in internalMessages"
+          :key="index"
+          :class="['mb-4 flex', msg.type === 'user' ? 'justify-end' : 'justify-start']"
         >
-          <template v-if="msg.messageType === 'system'">
-            <span v-if="msg.content === 'history_messages'">加载了历史消息</span>
-            <span v-else-if="msg.content === 'typing'">对方正在输入...</span>
-            <span v-else-if="msg.content === 'connected'">已连接</span>
-          </template>
-          <template v-else>
+          <div
+            :class="[
+              'max-w-[70%] rounded-lg p-3',
+              msg.type === 'user' ? 'bg-blue-500 text-white' : 'bg-white text-gray-800',
+            ]"
+          >
             {{ msg.content }}
-            <div class="text-xs text-gray-500 mt-1 text-right">
-              {{ formatDate(msg.timestamp || new Date().toISOString()) }}
-            </div>
-          </template>
+          </div>
         </div>
       </div>
-
-      <!-- typing 指示器 -->
-      <div v-if="isTyping" class="flex justify-start">
-        <div
-          class="bg-white border border-gray-200 px-4 py-2 rounded-lg text-sm italic text-gray-500"
-        >
-          对方正在输入...
-        </div>
-      </div>
-    </div>
-
-    <!-- 输入区域 -->
-    <div class="border-t border-gray-200 p-4">
-      <div class="flex space-x-2">
-        <input
-          v-model="inputMessage"
-          type="text"
+      <div class="flex gap-4">
+        <el-input
+          v-model="messageInput"
           placeholder="请输入消息..."
-          class="flex-1 border border-gray-300 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
-          @input="onInput"
+          class="flex-1"
           @keyup.enter="sendMessage"
-          :disabled="!isConnected"
         />
-        <button
-          @click="sendMessage"
-          :disabled="!inputMessage.trim() || !isConnected"
-          class="px-6 py-2 bg-green-600 text-white rounded-full hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        <el-button type="primary" class="!rounded-button whitespace-nowrap" @click="sendMessage"
+          >发送</el-button
         >
-          发送
-        </button>
       </div>
     </div>
-  </div>
+  </el-dialog>
 </template>
 
-<script lang="ts" setup>
-import { ref, onMounted, onUnmounted, nextTick, watch } from "vue";
-import {
-  initWebSocket,
-  sendMessage as sendWsMessage,
-  requestHistory,
-  sendTyping,
-  sendStopTyping,
-  closeWebSocket,
-  onWebSocketEvent,
-} from "@/utils/websocket";
+<script setup>
+import { ref, nextTick, watch } from "vue";
+import { ElMessage } from "element-plus";
 
-// 在 CustomerServiceChat.vue 中更新 props 定义
 const props = defineProps({
-  userId: { type: String, required: true },
-  targetType: {
-    type: String,
+  modelValue: {
+    type: Boolean,
     required: true,
-    validator: (val: string) => ["merchant", "admin", "customer"].includes(val),
   },
-  targetId: { type: String, required: true },
+  userId: {
+    type: [String, Number],
+    required: true,
+  },
 });
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["update:modelValue", "close"]);
 
-// 响应式数据
-const messages = ref<any[]>([]);
-const inputMessage = ref("");
-const isTyping = ref(false);
-const isConnected = ref(false);
-const messagesContainer = ref<HTMLDivElement | null>(null);
+// 内部状态
+const visible = ref(false);
+const messageInput = ref("");
+const internalMessages = ref([]);
+const socket = ref(null);
 
-// 滚动到底部
+const connectWebSocket = () => {
+  internalMessages.value = [
+    {
+      type: "system",
+      content: "您好！我是客服小助手，很高兴为您服务。请问有什么可以帮您？",
+    },
+  ];
+
+  try {
+    const url = `ws://localhost:8081/websocket/${props.userId}/user`;
+    console.log("尝试连接 WebSocket:", url);
+    socket.value = new WebSocket(url);
+
+    socket.value.onopen = () => {
+      console.log("WebSocket 连接成功");
+      internalMessages.value.push({
+        type: "system",
+        content: "连接成功，正在为您分配客服...",
+      });
+
+      // 请求历史消息
+      socket.value.send(
+        JSON.stringify({
+          senderId: props.userId,
+          messageType: "system",
+          content: "get_history",
+          timestamp: new Date().toISOString(),
+        }),
+      );
+    };
+
+    socket.value.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        let newMsg;
+
+        if (data.messageType === "system" && data.content === "history_messages") {
+          const history = data.history || [];
+          history.forEach((msg) => {
+            internalMessages.value.push({
+              type: msg.senderId == props.userId ? "user" : "service",
+              content: msg.content,
+              timestamp: msg.createTime,
+            });
+          });
+          internalMessages.value.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        } else if (data.messageType === "service") {
+          newMsg = { type: "service", content: data.content };
+          internalMessages.value.push(newMsg);
+        } else if (data.messageType === "system") {
+          newMsg = { type: "system", content: data.content };
+          internalMessages.value.push(newMsg);
+        }
+
+        scrollToBottom();
+      } catch (err) {
+        console.error("消息解析失败:", err);
+        ElMessage.error("收到无效消息");
+      }
+    };
+
+    socket.value.onerror = (err) => {
+      console.error("WebSocket 错误:", err);
+      internalMessages.value.push({
+        type: "system",
+        content: "连接失败，请检查网络",
+      });
+    };
+
+    socket.value.onclose = () => {
+      console.log("WebSocket 连接已关闭");
+    };
+  } catch (err) {
+    console.error("WebSocket 初始化失败:", err);
+    ElMessage.error("无法建立客服连接");
+  }
+};
+
+const sendMessage = () => {
+  if (!messageInput.value.trim()) return;
+  if (socket.value?.readyState !== WebSocket.OPEN) {
+    ElMessage.warning("客服连接未就绪，请稍后重试");
+    return;
+  }
+
+  const msgData = {
+    senderId: props.userId,
+    content: messageInput.value,
+    messageType: "user",
+    timestamp: new Date().toISOString(),
+  };
+
+  socket.value.send(JSON.stringify(msgData));
+
+  internalMessages.value.push({
+    type: "user",
+    content: messageInput.value,
+  });
+
+  messageInput.value = "";
+  scrollToBottom();
+};
+
 const scrollToBottom = () => {
   nextTick(() => {
-    if (messagesContainer.value) {
-      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+    const container = document.querySelector(".overflow-y-auto");
+    if (container) container.scrollTop = container.scrollHeight;
+  });
+};
+
+const closeWebSocket = () => {
+  if (socket.value) {
+    socket.value.close();
+    socket.value = null;
+  }
+};
+
+const handleClose = () => {
+  visible.value = false;
+  closeWebSocket();
+};
+
+// 同步外部 v-model
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    visible.value = newVal;
+    if (newVal) {
+      connectWebSocket();
+    } else {
+      closeWebSocket();
     }
-  });
-};
+  },
+  { immediate: true },
+);
 
-// 格式化时间
-const formatDate = (timestamp: string) => {
-  const date = new Date(timestamp);
-  return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-};
-
-// 输入防抖：发送 typing 状态
-let typingTimer: NodeJS.Timeout | null = null;
-const onInput = () => {
-  if (!isConnected.value) return;
-  sendTyping();
-  isTyping.value = false; // 本地不显示自己 typing
-  if (typingTimer) clearTimeout(typingTimer);
-  typingTimer = setTimeout(() => {
-    sendStopTyping();
-  }, 1000);
-};
-
-// 发送消息
-const sendMessage = () => {
-  if (!inputMessage.value.trim() || !isConnected.value) return;
-  
-  // 不再本地 push！
-  sendWsMessage(inputMessage.value.trim());
-  inputMessage.value = "";
-  // 滚动到底部由 onMessage 触发
-};
-
-// 关闭聊天
-const closeChat = () => {
-  closeWebSocket();
-  emit("close");
-};
-
-// 初始化 WebSocket
-onMounted(() => {
-  initWebSocket(props.userId, props.targetType, props.targetId, true);
-
-  onWebSocketEvent({
-    onConnect: () => {
-      isConnected.value = true;
-      requestHistory(); // 连接后拉取历史
-    },
-    onMessage: (data) => {
-      console.log("收到消息:", data);
-
-      if (data.messageType === "system") {
-        if (data.content === "history_messages" && data.history) {
-          // 渲染历史消息（按时间排序）
-          const history = data.history
-            .map((item: any) => ({
-              ...item,
-              messageType: "user",
-            }))
-            .sort(
-              (a: any, b: any) =>
-                new Date(a.createTime).getTime() - new Date(b.createTime).getTime(),
-            );
-          messages.value = history;
-        } else if (data.content === "typing") {
-          isTyping.value = true;
-        } else if (data.content === "stop_typing") {
-          isTyping.value = false;
-        }
-      } else {
-        // 普通消息
-        messages.value.push(data);
-        isTyping.value = false;
-      }
-
-      scrollToBottom();
-    },
-    onClose: () => {
-      isConnected.value = false;
-    },
-    onError: (error) => {
-      console.error("WebSocket error in chat component:", error);
-    },
-  });
-});
-
-// 清理
-onUnmounted(() => {
-  closeWebSocket();
-  if (typingTimer) clearTimeout(typingTimer);
+watch(visible, (newVal) => {
+  emit("update:modelValue", newVal);
+  if (!newVal) {
+    emit("close");
+  }
 });
 </script>
 
 <style scoped>
-/* 可根据需要添加滚动条样式等 */
+.el-dialog {
+  background-color: #1f2937;
+  color: #e5e7eb;
+}
+
+.el-dialog__title {
+  color: #e5e7eb !important;
+}
 </style>

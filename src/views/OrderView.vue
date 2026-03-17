@@ -156,22 +156,44 @@
                     数量: {{ detail.quantity }} x ¥{{ detail.price.toFixed(2) }}
                   </p>
                 </div>
-                <!-- 根据 shippedStatus 显示物流状态 -->
+                <!-- 根据 shippedStatus 显示按钮状态 -->
+                <!-- 在 OrderView.vue 中，替换原来的 shippedStatus 判断区域 -->
                 <div class="flex flex-col items-end">
                   <template v-if="detail.shippedStatus === 1">
                     <button
                       @click="viewLogistics(detail.id)"
-                      class="px-3 py-3 bg-blue-100 text-blue-700 text-xs rounded hover:bg-blue-300 transition-colors"
+                      class="px-3 py-2 mb-2 bg-blue-100 text-blue-700 text-xs rounded hover:bg-blue-300 transition-colors"
                     >
                       查看物流
                     </button>
+                    <button
+                      @click="showConfirmReceiveDialog(detail.id)"
+                      class="px-3 py-2 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition-colors"
+                    >
+                      确认收货
+                    </button>
                   </template>
+
                   <template v-else-if="detail.shippedStatus === 2">
-                    <span class="px-3 py-1 bg-green-100 text-green-800 text-xs rounded font-medium">
+                    <span
+                      class="px-3 py-1 mb-2 bg-green-100 text-green-800 text-xs rounded font-medium"
+                    >
                       已签收
                     </span>
+                    <button
+                      v-if="detail.isReview === 0"
+                      @click="openReviewModal(detail.id)"
+                      class="px-3 py-2 bg-yellow-500 text-white text-xs rounded hover:bg-yellow-600 transition-colors"
+                    >
+                      去评价
+                    </button>
+                    <span
+                      v-if="detail.isReview === 1"
+                      class="px-3 py-1 mb-2 bg-yellow-100 text-green-800 text-xs rounded font-medium"
+                    >
+                      已评价
+                    </span>
                   </template>
-                  <!-- shippedStatus === 0 或其他值：不渲染任何内容 -->
                 </div>
               </div>
             </div>
@@ -213,6 +235,20 @@
       </div>
     </div>
   </div>
+
+  <!-- 评价弹窗 -->
+  <el-dialog
+    v-model="showReviewModal"
+    title="商品评价"
+    width="500px"
+    append-to-body
+    @close="closeReviewModal"
+  >
+    <ReviewForm
+      v-if="showReviewModal && reviewOrderDetailId"
+      :order-detail-id="reviewOrderDetailId"
+    />
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -222,6 +258,9 @@ import LogisticsMap from "@/components/Logistics/LogisticsMap.vue";
 import Header from "@/components/Common/Header.vue";
 import router from "@/router";
 import { ref, onMounted } from "vue";
+import { confirmReceive } from "@/api/orderDetail";
+import ReviewForm from "@/components/ReviewForm/index.vue";
+import { ElMessageBox, ElMessage } from "element-plus";
 
 interface OrderDetail {
   id: number;
@@ -233,6 +272,7 @@ interface OrderDetail {
   price: number;
   imgUrl: String;
   shippedStatus: number;
+  isReview: number;
 }
 
 interface Order {
@@ -260,6 +300,45 @@ const totalPages = ref(1);
 const currentFilter = ref<number | null>(null);
 const showLogisticsModal = ref(false);
 const selectedOrderDetailId = ref<number | null>(null);
+
+// ====== 评价弹窗相关变量 ======
+const showReviewModal = ref(false);
+const reviewOrderDetailId = ref<number | null>(null);
+
+// ====== 确认收货弹窗 ======
+const showConfirmReceiveDialog = (orderDetailId: number) => {
+  ElMessageBox.confirm("确认已收到货物？确认后将无法修改物流状态。", "确认收货", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  })
+    .then(async () => {
+      try {
+        await confirmReceive(orderDetailId);
+        ElMessage.success("收货成功！");
+        // 刷新订单列表
+        fetchOrders(currentPage.value);
+      } catch (error) {
+        ElMessage.error("操作失败，请重试");
+      }
+    })
+    .catch(() => {
+      // 用户取消
+    });
+};
+
+// ====== 打开评价弹窗 ======
+const openReviewModal = (orderDetailId: number) => {
+  reviewOrderDetailId.value = orderDetailId;
+  showReviewModal.value = true;
+};
+
+// ====== 关闭评价弹窗并刷新 ======
+const closeReviewModal = () => {
+  showReviewModal.value = false;
+  reviewOrderDetailId.value = null;
+  // 可选：提交成功后自动刷新订单（已在 ReviewForm 内部处理）
+};
 
 const viewLogistics = (orderDetailId: number) => {
   selectedOrderDetailId.value = orderDetailId;

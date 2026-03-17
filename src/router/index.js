@@ -43,7 +43,6 @@ const router = createRouter({
       path: "/product/:id",
       name: "product",
       component: () => import("../views/ProductDetailView.vue"),
-      meta: { requiresAuth: true },
     },
     {
       path: "/pay",
@@ -79,26 +78,43 @@ const router = createRouter({
           path: "productManage",
           name: "ProductManagement",
           component: () => import("../components/Merchant/ProductManagement.vue"),
+          meta: { requiresAuth: true },
         },
         {
-          path: "traceability",
+          path: "traceability/:id",
           name: "TraceabilityManagement",
-          component: () => import("../components/Merchant/ProductManagement.vue"),
+          component: () => import("../components/Merchant/Traceability.vue"),
+          meta: { requiresAuth: true },
         },
         {
           path: "logistics",
           name: "LogisticsManagement",
           component: () => import("../components/Merchant/LogisticsManagement.vue"),
+          meta: { requiresAuth: true },
         },
         {
           path: "production",
           name: "ProductionStatistics",
           component: () => import("../components/Merchant/ProductManagement.vue"),
+          meta: { requiresAuth: true },
         },
         {
           path: "knowledge",
           name: "KnowledgeBaseQuery",
           component: () => import("../components/Merchant/Article.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "reviews",
+          name: "MerchantReview",
+          component: () => import("../components/Merchant/ReviewManagement.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "service",
+          name: "MerchantService",
+          component: () => import("../views/MerchantServicePanel.vue"),
+          meta: { requiresAuth: true },
         },
       ],
     },
@@ -140,32 +156,118 @@ const router = createRouter({
         },
         {
           path: "knowledge",
-          name: "Backstage_KnowledgeBase",
+          name: "KnowledgeManagement",
           component: () => import("../components/Backstage/article/index.vue"),
-          meta: { title: "知识库管理", requiresAuth: true },
+          meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
+        },
+        {
+          path: "reviews",
+          name: "ReviewManagementAdmin",
+          component: () => import("../components/Backstage/review/index.vue"),
+          meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
+        },
+        {
+          path: "merchant",
+          name: "MerchantManagement",
+          component: () => import("../components/Backstage/merchant/index.vue"),
+          meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
         },
       ],
     },
-    // 测试页面
+    // 客服界面
     {
       path: "/service",
       name: "Service",
-      component: () => import("../views/ServiceView.vue"),
+      component: () => import("../views/ServicePanel.vue"),
+      meta: { requiresAuth: true },
     },
+
+    // 采购中心
     {
-      path: "/merchant/chat",
-      name: "MerchantChat",
-      component: () => import("@/views/MerchantChatView.vue"),
-      meta: {
-        requiresAuth: true,
-        roles: ["ROLE_PRODUCER"], // 只有商家角色可以访问
-      },
+      path: "/request/center",
+      component: () => import("../views/RequestCenterView.vue"),
+      children: [
+        {
+          path: "",
+          redirect: { name: "RequestCreate" },
+        },
+        {
+          path: "create",
+          name: "RequestCreate",
+          component: () => import("@/views/buyer/CreatePurchase.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "my",
+          name: "MyRequest",
+          component: () => import("@/views/buyer/MyPurchaseList.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "detail/:id",
+          name: "RequestDetail",
+          component: () => import("@/views/buyer/PurchaseDetail.vue"),
+          meta: { requiresAuth: true },
+          props: true,
+        },
+      ],
     },
+
+    {
+      path: "/seller/quote",
+      component: import("@/views/sellerQuote/SallerQuoteIndexView.vue"),
+      children: [
+        {
+          path: "",
+          redirect: { name: "RequestMarket" },
+        },
+        {
+          path: "market",
+          name: "RequestMarket",
+          component: () => import("@/views/sellerQuote/PurchaseMarket.vue"),
+        },
+        {
+          path: "my",
+          name: "MyQuotes",
+          component: () => import("@/views/sellerQuote/MyQuotesView.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: "detail/:id",
+          component: () => import("@/views/sellerQuote/QuoteDetail.vue"),
+          props: true,
+        },
+      ],
+    },
+
+    // 申请商家
+    {
+      path: "/merchant/apply",
+      name: "MerchantApply",
+      component: () => import("../views/MerchantApplyView.vue"),
+      meta: { requiresAuth: true },
+    },
+    // 编辑个人信息
+    {
+      path: "/editInfo",
+      name: "EditInfo",
+      component: () => import("../views/EditInfoView.vue"),
+      meta: { requiresAuth: true },
+    },
+    // 用户中心
+    {
+      path: "/userInfo",
+      name: "UserCenter",
+      component: () => import("../views/UserCenter.vue"),
+      meta: { requiresAuth: true },
+    },
+
     // 测试页面
     {
       path: "/test",
       name: "Test",
-      component: () => import("../components/Logistics/LogisticsMap.vue"),
+      component: () => import("../components/Merchant/Traceability.vue"),
+      meta: { requiresAuth: true },
     },
   ],
 });

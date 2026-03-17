@@ -305,37 +305,41 @@ onMounted(() => {
 </script>
 
 <style rel="stylesheet/scss" lang="scss" scoped>
-.login-container {
-  min-height: 100vh;
+.login-container,
+.register-container {
+  height: 100vh;
+  width: 100%;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
-  position: relative;
   background-image: url("../assets/images/login-background.jpg");
   background-size: cover;
   background-position: center;
-  background-repeat: no-repeat;
 }
 
-.login-form-wrapper {
-  width: 400px;
-  margin-right: 10%;
+.login-form-wrapper,
+.register-form-wrapper {
+  width: 420px;
+  padding: 20px;
 }
 
-.login-form {
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 25px 25px 5px 25px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+.login-form,
+.register-form {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 30px 40px;
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 
   .el-input {
-    height: 38px;
+    height: 42px;
     input {
-      height: 38px;
+      height: 42px;
     }
   }
   .input-icon {
-    height: 39px;
+    height: 100%;
     width: 14px;
     margin-left: 2px;
   }
@@ -347,72 +351,84 @@ onMounted(() => {
       color: #409eff;
     }
   }
-
-  .login-type-tabs {
-    display: flex;
-    margin-bottom: 20px;
-    justify-content: center;
-
-    .el-button {
-      margin: 0 5px;
-    }
-  }
-
-  .send-code-btn {
-    margin-left: 10px;
-    width: 33%;
-  }
-
-  .register-link {
-    text-align: center;
-    margin-top: 10px;
-
-    a {
-      color: #409eff;
-      text-decoration: none;
-      font-size: 14px;
-
-      &:hover {
-        color: #66b1ff;
-        text-decoration: underline;
-      }
-    }
-  }
 }
 
 .title {
-  margin: 0px auto 20px auto;
+  margin: 0 auto 30px auto;
   text-align: center;
   color: #333;
+  font-size: 24px;
   font-weight: bold;
+}
+
+/* Login-specific styles */
+.login-type-tabs {
+  display: flex;
+  margin-bottom: 25px;
+  justify-content: center;
+
+  .el-button {
+    margin: 0 8px;
+    flex-grow: 1;
+  }
+}
+
+.send-code-btn {
+  margin-left: 10px;
+  width: 33%;
+  height: 42px;
 }
 
 .login-code {
   width: 33%;
-  height: 38px;
+  height: 42px;
   float: right;
   img {
     cursor: pointer;
     vertical-align: middle;
+    height: 100%;
   }
 }
 
-.el-login-footer {
+.login-code-img {
+  height: 42px;
+  width: 100%;
+  object-fit: contain;
+}
+
+/* Common link styles */
+.register-link,
+.login-link {
+  width: 100%;
+  text-align: center;
+  margin-top: 15px;
+  padding-bottom: 10px;
+
+  a {
+    color: #409eff;
+    text-decoration: none;
+    font-size: 14px;
+    transition: color 0.3s;
+
+    &:hover {
+      color: #66b1ff;
+      text-decoration: underline;
+    }
+  }
+}
+
+/* Footer */
+.el-login-footer,
+.el-register-footer {
   position: absolute;
   bottom: 0;
   width: 100%;
   text-align: center;
-  color: #fff;
-  font-family: Arial;
-  font-size: 12px;
+  color: #f0f0f0;
+  font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+  font-size: 14px;
   letter-spacing: 1px;
-  padding: 10px 0;
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.login-code-img {
-  height: 38px;
-  width: 100%;
-  object-fit: contain;
+  padding: 20px 0;
+  background: rgba(0, 0, 0, 0.4);
 }
 </style>

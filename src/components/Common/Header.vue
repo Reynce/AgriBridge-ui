@@ -100,13 +100,13 @@ const userStore = useUserStore();
 const user = computed(() => userStore.userInfo);
 const isLogin = computed(() => userStore.isLogin); // 使用 store 中的 isLogin getter
 
-
 // 通用菜单（所有用户都可访问）
 const commonMenu = [
   { label: "个人中心", path: "/userinfo" },
   { label: "我的订单", path: "/order" },
   { label: "我的地址", path: "/address" },
   { label: "我的收藏", path: "/favorite" },
+  { label: "求购发布", path: "/request/center" },
 ];
 
 // 基于角色的菜单配置
@@ -115,8 +115,14 @@ const roleBasedMenu = {
     { label: "后台管理", path: "/backstage" },
     { label: "客服中心", path: "/service" },
   ],
-  ROLE_PRODUCER: [{ label: "商家中心", path: "/merchant" }],
-  ROLE_CONSUMER: [{ label: "用户中心", path: "/consumer/center" }],
+  ROLE_PRODUCER: [
+    { label: "商家中心", path: "/merchant" },
+    { label: "求购广场", path: "/seller/quote" },
+  ],
+  ROLE_CONSUMER: [
+    // { label: "用户中心", path: "/consumer/center" },
+    // { label: "求购发布", path: "/request/center" },
+  ],
 };
 
 // 根据用户角色生成菜单列表
