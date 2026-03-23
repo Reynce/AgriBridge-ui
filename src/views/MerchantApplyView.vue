@@ -78,7 +78,7 @@
               营业/生产执照 <span class="text-red-500">*</span>
             </label>
             <ImageUpload
-              v-model="form.license_image"
+              v-model="form.licenseImage"
               :limit="1"
               :fileSize="5"
               :fileType="['png', 'jpg', 'jpeg']"
@@ -91,23 +91,24 @@
             <label class="block text-gray-700 text-sm font-medium mb-2">
               经营类目 <span class="text-red-500">*</span>
             </label>
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="category in categories"
-                :key="category.id"
-                type="button"
-                class="px-4 py-2 border rounded-full text-sm transition-colors"
-                :class="{
-                  'border-green-500 bg-green-50 text-green-700': isCategorySelected(category.id),
-                  'border-gray-300 bg-white text-gray-700 hover:bg-gray-50': !isCategorySelected(
-                    category.id,
-                  ),
-                }"
-                @click="toggleCategory(category.id)"
-              >
-                {{ category.name }}
-              </button>
-            </div>
+            <el-select
+              v-model="form.categoryIds"
+              multiple
+              filterable
+              collapse-tags
+              collapse-tags-tooltip
+              class="w-full"
+              placeholder="请选择经营类目"
+              :loading="loadingCategories"
+            >
+              <el-option
+                v-for="option in categoryOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+            <div class="text-xs text-gray-500 mt-2">支持多选，可输入关键词快速筛选</div>
           </div>
         </div>
 
@@ -158,65 +159,89 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import ImageUpload from "@/components/ImageUpload/index.vue";
 import { applyMerchant } from "@/api/merchant";
 import Header from "@/components/Common/Header.vue";
+import { getCategoryTree } from "@/api/category";
 
-interface Category {
+interface CategoryNode {
   id: number;
   name: string;
+  description?: string;
+  children?: CategoryNode[] | null;
 }
 
 interface FormData {
   name: string;
-  logo: string; // 存储相对路径，如 "/upload/logo.jpg"
+  logo: string;
   description: string;
-  license_image: string; // 同上
-  category_ids: number[];
+  licenseImage: string;
+  categoryIds: number[];
 }
 
 const form = ref<FormData>({
   name: "",
   logo: "",
   description: "",
-  license_image: "",
-  category_ids: [],
+  licenseImage: "",
+  categoryIds: [],
 });
 
-const categories = ref<Category[]>([
-  { id: 1, name: "新鲜水果" },
-  { id: 2, name: "有机蔬菜" },
-  { id: 3, name: "禽畜蛋类" },
-  { id: 4, name: "水产海鲜" },
-  { id: 5, name: "粮油米面" },
-  { id: 6, name: "干货调味" },
-  { id: 7, name: "茶叶饮品" },
-  { id: 8, name: "休闲食品" },
-  { id: 9, name: "地方特产" },
-  { id: 10, name: "有机食品" },
-]);
+const categoryTree = ref<CategoryNode[]>([]);
+const loadingCategories = ref(false);
 
-const toggleCategory = (categoryId: number) => {
-  const index = form.value.category_ids.indexOf(categoryId);
-  if (index === -1) {
-    form.value.category_ids.push(categoryId);
-  } else {
-    form.value.category_ids.splice(index, 1);
+const generateCategoryOptions = (
+  nodes: CategoryNode[],
+  level = 0,
+): { value: number; label: string }[] => {
+  let options: { value: number; label: string }[] = [];
+  const prefix = "　".repeat(level);
+
+  nodes.forEach((node) => {
+    options.push({
+      value: node.id,
+      label: `${prefix}${node.name}`,
+    });
+
+    if (node.children && node.children.length > 0) {
+      options = options.concat(generateCategoryOptions(node.children, level + 1));
+    }
+  });
+
+  return options;
+};
+
+const categoryOptions = computed(() => generateCategoryOptions(categoryTree.value));
+
+const loadCategoryTree = async () => {
+  loadingCategories.value = true;
+  try {
+    const res = await getCategoryTree();
+    if (res?.code === 200) {
+      categoryTree.value = res.data || [];
+    } else {
+      ElMessage.error(res?.msg || "加载分类失败");
+    }
+  } catch (error) {
+    ElMessage.error("加载分类失败");
+    console.error("加载分类失败:", error);
+  } finally {
+    loadingCategories.value = false;
   }
 };
 
-const isCategorySelected = (categoryId: number) => {
-  return form.value.category_ids.includes(categoryId);
-};
+onMounted(() => {
+  loadCategoryTree();
+});
 
 const formValid = computed(() => {
   return (
     form.value.name.trim() !== "" &&
     form.value.logo !== "" &&
-    form.value.license_image !== "" &&
-    form.value.category_ids.length > 0
+    form.value.licenseImage !== "" &&
+    form.value.categoryIds.length > 0
   );
 });
 
@@ -226,8 +251,7 @@ const submitForm = async () => {
   try {
     await applyMerchant(form.value);
     ElMessage.success("申请已提交，请等待审核结果！");
-    // 跳转到成功页或清空表单
-    form.value = { name: "", logo: "", description: "", license_image: "", category_ids: [] };
+    form.value = { name: "", logo: "", description: "", licenseImage: "", categoryIds: [] };
   } catch (error) {
     ElMessage.error("提交失败，请稍后重试");
     console.error("提交失败:", error);

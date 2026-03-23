@@ -83,6 +83,20 @@
             </li>
             <li>
               <router-link
+                :to="{ name: 'BrandManagement' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('BrandManagement')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-store"></i>
+                <span>品牌管理</span>
+              </router-link>
+            </li>
+            <li>
+              <router-link
                 :to="{ name: 'MerchantService' }"
                 class="flex items-center space-x-3 p-3 rounded-lg"
                 :class="

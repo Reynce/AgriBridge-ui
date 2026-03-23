@@ -73,7 +73,7 @@
         </el-form-item>
 
         <!-- 验证码字段 - 根据登录类型显示 -->
-        <el-form-item prop="captcha" v-if="captchaEnabled">
+        <el-form-item prop="captcha" v-if="loginForm.loginType === 'EMAIL' || captchaEnabled">
           <el-input
             v-model="loginForm.captcha"
             auto-complete="off"
@@ -85,7 +85,7 @@
               <svg-icon icon-class="validCode" class="el-input__icon input-icon" />
             </template>
           </el-input>
-          <div class="login-code" v-if="loginForm.loginType === 'PASSWORD'">
+          <div class="login-code" v-if="loginForm.loginType === 'PASSWORD' && captchaEnabled">
             <img :src="codeUrl" @click="getCode" class="login-code-img" />
           </div>
           <!-- 发送邮箱验证码按钮 - 邮箱登录时显示 -->
@@ -121,6 +121,7 @@
     <!-- 底部 -->
     <div class="el-login-footer">
       <span>助农生产销售服务平台</span>
+      <div v-if="contactInfo" class="mt-1 text-sm">联系方式：{{ contactInfo }}</div>
     </div>
   </div>
 </template>
@@ -129,6 +130,7 @@
 import { ref, reactive, toRefs, onMounted, watch, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { getCodeImg, sendEmailCode as sendEmailCodeApi } from "@/api/captcha";
+import { getConfigKey } from "@/api/sysConfig";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/userStore"; // 引入用户store
 
@@ -148,6 +150,20 @@ const redirect = ref(undefined);
 const passwordVisible = ref(false); // 控制密码可见性
 const emailCodeDisabled = ref(false); // 邮箱验证码按钮禁用状态
 const emailCodeCountdown = ref(0); // 邮箱验证码倒计时
+
+// 平台联系方式（来自系统配置 site.contact）
+const contactInfo = ref("");
+
+const loadContactInfo = async () => {
+  try {
+    const res = await getConfigKey("site.contact");
+    // 后端返回结构为 { code, data }, 直接取 data
+    contactInfo.value = res?.data || "";
+  } catch (e) {
+    // 忽略错误，不影响登录
+    contactInfo.value = "";
+  }
+};
 
 // 表单数据
 const state = reactive({
@@ -185,7 +201,23 @@ const state = reactive({
       },
     ],
     password: [{ required: true, trigger: "blur", message: "请输入您的密码" }],
-    captcha: [{ required: true, trigger: "change", message: "请输入验证码" }],
+    captcha: [
+      {
+        required: true,
+        trigger: "change",
+        validator: (rule, value, callback) => {
+          if (state.loginForm.loginType === "EMAIL" || captchaEnabled.value) {
+            if (!value) {
+              callback(new Error("请输入验证码"));
+            } else {
+              callback();
+            }
+          } else {
+            callback();
+          }
+        },
+      },
+    ],
   },
 });
 
@@ -217,7 +249,8 @@ const togglePasswordVisibility = () => {
 const getCode = () => {
   getCodeImg()
     .then((res) => {
-      captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled;
+      // 从后端返回的数据中判断验证码是否开启
+      captchaEnabled.value = res.data.captchaEnabled === undefined ? true : res.data.captchaEnabled;
       if (captchaEnabled.value) {
         codeUrl.value = "data:image/png;base64," + res.data.captchaImage;
         loginForm.value.captchaKey = res.data.captchaKey;
@@ -301,6 +334,7 @@ watch(
 // 组件挂载时的初始化
 onMounted(() => {
   getCode();
+  loadContactInfo();
 });
 </script>
 

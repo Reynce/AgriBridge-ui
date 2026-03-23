@@ -17,3 +17,11 @@ export function register(data) {
     data: data
   })
 }
+
+// 获取验证码开关状态
+export function getCaptchaEnabled() {
+  return request({
+    url: '/auth/captchaEnabled',
+    method: 'get'
+  })
+}

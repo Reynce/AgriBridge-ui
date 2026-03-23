@@ -22,6 +22,21 @@ export function applyMerchant(data) {
   });
 }
 
+export function getMyMerchant() {
+  return request({
+    url: "/merchant/me",
+    method: "get",
+  });
+}
+
+export function updateMyMerchant(data) {
+  return request({
+    url: "/merchant/me",
+    method: "put",
+    data,
+  });
+}
+
 /**
  * 新增商户
  * @param {Object} data - 商户对象，包含商户信息（不传 id）

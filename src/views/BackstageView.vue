@@ -1,6 +1,7 @@
 <template>
-  <Header />
-  <div class="min-h-screen bg-gray-50 flex flex-col">
+  <div>
+    <Header />
+    <div class="min-h-screen bg-gray-50 flex flex-col">
     <!-- 固定头部高度，避免遮挡内容 -->
     <div class="fixed top-0 left-0 right-0 h-16 z-10 bg-white shadow-md"></div>
 
@@ -123,6 +124,37 @@
                 <span>评价管理</span>
               </router-link>
             </li>
+
+            <li>
+              <router-link
+                :to="{ name: 'Backstage_CategoryManagement' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('Backstage_CategoryManagement')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-sitemap"></i>
+                <span>分类管理</span>
+              </router-link>
+            </li>
+
+            <!-- 系统配置 -->
+            <li>
+              <router-link
+                :to="{ name: 'SysConfigManagement' }"
+                class="flex items-center space-x-3 p-3 rounded-lg"
+                :class="
+                  isActiveRoute('SysConfigManagement')
+                    ? 'bg-white text-green-700'
+                    : 'hover:bg-green-600 transition-colors'
+                "
+              >
+                <i class="fas fa-cog"></i>
+                <span>系统配置</span>
+              </router-link>
+            </li>
           </ul>
         </nav>
       </aside>
@@ -132,6 +164,7 @@
         <router-view></router-view>
       </main>
     </div>
+  </div>
   </div>
 </template>
 

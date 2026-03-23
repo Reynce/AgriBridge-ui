@@ -111,6 +111,12 @@ const router = createRouter({
           meta: { requiresAuth: true },
         },
         {
+          path: "brand",
+          name: "BrandManagement",
+          component: () => import("../components/Merchant/BrandManagement.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
           path: "service",
           name: "MerchantService",
           component: () => import("../views/MerchantServicePanel.vue"),
@@ -170,6 +176,18 @@ const router = createRouter({
           path: "merchant",
           name: "MerchantManagement",
           component: () => import("../components/Backstage/merchant/index.vue"),
+          meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
+        },
+        {
+          path: "categories",
+          name: "Backstage_CategoryManagement",
+          component: () => import("../components/Backstage/category/index.vue"),
+          meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
+        },
+        {
+          path: "sysconfig",
+          name: "SysConfigManagement",
+          component: () => import("../components/Backstage/SysConfig/index.vue"),
           meta: { requiresAuth: true, roles: ["ROLE_ADMIN"] },
         },
       ],
