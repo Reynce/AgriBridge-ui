@@ -3,10 +3,11 @@ import request from "@/utils/request";
 /**
  * 获取商品列表
  */
-export function getProductOverviewList() {
+export function getProductOverviewList(params) {
   return request({
     url: "/products/list",
     method: "get",
+    params,
   });
 }
 /**
@@ -45,6 +46,13 @@ export function getProductsByCategory(categoryId) {
 export function getProductListByUserId() {
   return request({
     url: `/products/merchant`,
+    method: "get",
+  });
+}
+
+export function getShopProductsByMerchantId(merchantId) {
+  return request({
+    url: `/products/shop/${merchantId}`,
     method: "get",
   });
 }

@@ -133,7 +133,35 @@
                           : `用户 ${message.senderId}`
                       }}
                     </div>
-                    <div class="text-sm">{{ message.content }}</div>
+                    <div v-if="message.messageType === 'product_card'" class="bg-white rounded-lg overflow-hidden border border-gray-200">
+                      <div class="flex gap-3 p-3">
+                        <img
+                          v-if="message.productCard?.imageUrl"
+                          :src="message.productCard.imageUrl"
+                          :alt="message.productCard.title || '商品'"
+                          class="w-16 h-16 rounded object-cover border border-gray-100"
+                        />
+                        <div v-else class="w-16 h-16 rounded bg-gray-100 border border-gray-100" />
+                        <div class="min-w-0 flex-1">
+                          <div class="text-sm font-semibold text-gray-900 truncate">
+                            {{ message.productCard?.title || "商品信息" }}
+                          </div>
+                          <div v-if="message.productCard?.specification" class="text-xs text-gray-500 mt-1 truncate">
+                            {{ message.productCard.specification }}
+                          </div>
+                          <div v-if="message.productCard?.price != null" class="text-sm font-bold text-green-600 mt-2">
+                            ¥{{ message.productCard.price }}
+                          </div>
+                          <div v-else-if="message.productCard?.minPrice != null" class="text-sm font-bold text-green-600 mt-2">
+                            ¥{{ message.productCard.minPrice }}
+                          </div>
+                          <div v-if="message.productCard?.productId != null" class="text-xs text-gray-400 mt-1">
+                            商品ID：{{ message.productCard.productId }}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-else class="text-sm">{{ message.content }}</div>
                     <div
                       :class="[
                         'text-xs mt-1',
@@ -213,6 +241,35 @@ const activeUsers = ref([]);
 const selectedUser = ref(null);
 const messageInput = ref("");
 const messageContainer = ref(null);
+
+const tryParseProductCard = (content, explicitCard) => {
+  if (explicitCard && typeof explicitCard === "object") return explicitCard;
+  if (typeof content !== "string") return null;
+  const trimmed = content.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed?.type === "product_card") {
+      const { type, ...rest } = parsed;
+      return rest;
+    }
+    if (parsed?.productId != null && (parsed?.title || parsed?.imageUrl || parsed?.price != null)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const normalizeIncomingMessage = (messageData) => {
+  const productCard = tryParseProductCard(messageData?.content, messageData?.productCard);
+  return {
+    ...messageData,
+    messageType: productCard ? "product_card" : messageData?.messageType,
+    productCard,
+  };
+};
 
 const quickReplies = ref([
   { text: "您好，请问有什么可以帮助您的？" },
@@ -328,10 +385,16 @@ const handleIncomingMessage = (messageData) => {
       const user = activeUsers.value.find((u) => u.userId === userId);
       if (user) {
         history.forEach((msg) => {
+          const productCard = tryParseProductCard(msg.content, null);
           user.messages.push({
             senderId: msg.senderId,
             content: msg.content,
-            messageType: msg.senderId.startsWith("merchant_") ? "merchant" : "user",
+            messageType: productCard
+              ? "product_card"
+              : msg.senderId.startsWith("merchant_")
+                ? "merchant"
+                : "user",
+            productCard,
             timestamp: msg.createTime,
           });
         });
@@ -343,17 +406,18 @@ const handleIncomingMessage = (messageData) => {
         }
       }
     }
-  } else if (messageData.messageType === "user") {
-    addOrUpdateUser(messageData.senderId, true);
-    const user = activeUsers.value.find((u) => u.userId === messageData.senderId);
+  } else if (messageData.messageType === "user" || messageData.messageType === "product_card") {
+    const normalized = normalizeIncomingMessage(messageData);
+    addOrUpdateUser(normalized.senderId, true);
+    const user = activeUsers.value.find((u) => u.userId === normalized.senderId);
     if (user) {
-      user.messages.push(messageData);
+      user.messages.push(normalized);
       user.messageCount++;
       user.lastActive = new Date().toLocaleTimeString();
 
       if (!selectedUser.value) {
         selectUser(user);
-      } else if (selectedUser.value.userId === messageData.senderId) {
+      } else if (selectedUser.value.userId === normalized.senderId) {
         nextTick(() => scrollToBottom());
       }
     }

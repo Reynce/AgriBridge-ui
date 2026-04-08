@@ -8,7 +8,7 @@
     :close-on-click-modal="false"
   >
     <div class="h-[500px] flex flex-col">
-      <div class="flex-1 bg-gray-100 rounded p-4 overflow-y-auto mb-4">
+      <div ref="messageContainer" class="flex-1 bg-gray-100 rounded p-4 overflow-y-auto mb-4">
         <div
           v-for="(msg, index) in internalMessages"
           :key="index"
@@ -27,7 +27,37 @@
             <div v-if="msg.messageType !== 'system'" class="text-xs font-medium mb-1 text-gray-600">
               {{ isUserMessage(msg) ? "我" : "商家" }}
             </div>
-            {{ msg.content }}
+            <div v-if="msg.messageType === 'product_card'" class="bg-white rounded-lg overflow-hidden border border-gray-200">
+              <div class="flex gap-3 p-3">
+                <img
+                  v-if="msg.productCard?.imageUrl"
+                  :src="msg.productCard.imageUrl"
+                  :alt="msg.productCard.title || '商品'"
+                  class="w-16 h-16 rounded object-cover border border-gray-100"
+                />
+                <div v-else class="w-16 h-16 rounded bg-gray-100 border border-gray-100" />
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-gray-900 truncate">
+                    {{ msg.productCard?.title || "商品信息" }}
+                  </div>
+                  <div v-if="msg.productCard?.specification" class="text-xs text-gray-500 mt-1 truncate">
+                    {{ msg.productCard.specification }}
+                  </div>
+                  <div v-if="msg.productCard?.price != null" class="text-sm font-bold text-green-600 mt-2">
+                    ¥{{ msg.productCard.price }}
+                  </div>
+                  <div v-else-if="msg.productCard?.minPrice != null" class="text-sm font-bold text-green-600 mt-2">
+                    ¥{{ msg.productCard.minPrice }}
+                  </div>
+                  <div v-if="msg.productCard?.productId != null" class="text-xs text-gray-400 mt-1">
+                    商品ID：{{ msg.productCard.productId }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else>
+              {{ msg.content }}
+            </div>
             <div v-if="msg.timestamp" class="text-xs mt-1 text-gray-500">
               {{ formatTime(msg.timestamp) }}
             </div>
@@ -35,6 +65,15 @@
         </div>
       </div>
       <div class="flex gap-4">
+        <el-button
+          v-if="productCard"
+          type="success"
+          class="!rounded-button whitespace-nowrap"
+          @click="sendProductCard"
+          :disabled="!isConnected"
+        >
+          发送商品卡片
+        </el-button>
         <el-input
           v-model="messageInput"
           placeholder="请输入消息..."
@@ -79,6 +118,10 @@ const props = defineProps({
     type: String,
     default: "商家客服",
   },
+  productCard: {
+    type: Object,
+    default: null,
+  },
 });
 
 const emit = defineEmits(["update:modelValue", "close"]);
@@ -89,12 +132,45 @@ const messageInput = ref("");
 const internalMessages = ref([]);
 const socket = ref(null);
 const isConnected = ref(false);
+const messageContainer = ref(null);
+
+const tryParseProductCard = (content, explicitCard) => {
+  if (explicitCard && typeof explicitCard === "object") return explicitCard;
+  if (typeof content !== "string") return null;
+  const trimmed = content.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed?.type === "product_card") {
+      const { type, ...rest } = parsed;
+      return rest;
+    }
+    if (parsed?.productId != null && (parsed?.title || parsed?.imageUrl || parsed?.price != null)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+const normalizeMessage = (raw) => {
+  const productCard = tryParseProductCard(raw?.content, raw?.productCard);
+  return {
+    senderId: raw?.senderId,
+    content: raw?.content,
+    messageType: productCard ? "product_card" : raw?.messageType,
+    timestamp: raw?.timestamp,
+    productCard,
+  };
+};
 
 const connectWebSocket = () => {
   internalMessages.value = [
     {
-      type: "system",
+      senderId: "system",
       content: `您好！我是${props.merchantName}的客服，很高兴为您服务。请问有什么可以帮您？`,
+      messageType: "system",
       timestamp: new Date().toISOString(),
     },
   ];
@@ -108,8 +184,9 @@ const connectWebSocket = () => {
       console.log("商家WebSocket 连接成功");
       isConnected.value = true;
       internalMessages.value.push({
-        type: "system",
+        senderId: "system",
         content: "连接成功，正在为您分配客服...",
+        messageType: "system",
         timestamp: new Date().toISOString(),
       });
 
@@ -127,34 +204,29 @@ const connectWebSocket = () => {
     socket.value.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        let newMsg;
 
         if (data.messageType === "system" && data.content === "history_messages") {
           const history = data.history || [];
           history.forEach((msg) => {
-            internalMessages.value.push({
+            const base = {
               senderId: msg.senderId,
               content: msg.content,
-              messageType:
-                msg.senderId.toString() === props.userId.toString() ? "user" : "merchant",
+              messageType: msg.senderId.toString() === props.userId.toString() ? "user" : "merchant",
               timestamp: msg.createTime,
-            });
+            };
+            internalMessages.value.push(normalizeMessage(base));
           });
           internalMessages.value.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-        } else if (data.messageType === "merchant") {
-          newMsg = {
-            type: "merchant",
-            content: data.content,
-            timestamp: data.timestamp || new Date().toISOString(),
-          };
-          internalMessages.value.push(newMsg);
-        } else if (data.messageType === "system") {
-          newMsg = {
-            type: "system",
-            content: data.content,
-            timestamp: data.timestamp || new Date().toISOString(),
-          };
-          internalMessages.value.push(newMsg);
+        } else {
+          internalMessages.value.push(
+            normalizeMessage({
+              senderId: data.senderId,
+              content: data.content,
+              messageType: data.messageType,
+              timestamp: data.timestamp || new Date().toISOString(),
+              productCard: data.productCard,
+            }),
+          );
         }
 
         scrollToBottom();
@@ -168,8 +240,9 @@ const connectWebSocket = () => {
       console.error("商家WebSocket 错误:", err);
       isConnected.value = false;
       internalMessages.value.push({
-        type: "system",
+        senderId: "system",
         content: "连接失败，请检查网络",
+        messageType: "system",
         timestamp: new Date().toISOString(),
       });
     };
@@ -202,8 +275,9 @@ const sendMessage = () => {
   socket.value.send(JSON.stringify(msgData));
 
   internalMessages.value.push({
-    type: "user",
+    senderId: props.userId,
     content: messageInput.value,
+    messageType: "user",
     timestamp: new Date().toISOString(),
   });
 
@@ -211,15 +285,42 @@ const sendMessage = () => {
   scrollToBottom();
 };
 
-const isUserMessage = (msg) => {
-  return (
-    msg.type === "user" || (msg.senderId && msg.senderId.toString() === props.userId.toString())
+const sendProductCard = () => {
+  if (!props.productCard) return;
+  if (!isConnected.value || socket.value?.readyState !== WebSocket.OPEN) {
+    ElMessage.warning("客服连接未就绪，请稍后重试");
+    return;
+  }
+
+  const envelope = { type: "product_card", ...props.productCard };
+  const msgData = {
+    senderId: props.userId,
+    content: JSON.stringify(envelope),
+    messageType: "product_card",
+    productCard: props.productCard,
+    timestamp: new Date().toISOString(),
+  };
+
+  socket.value.send(JSON.stringify(msgData));
+  internalMessages.value.push(
+    normalizeMessage({
+      senderId: props.userId,
+      content: msgData.content,
+      messageType: "product_card",
+      timestamp: msgData.timestamp,
+      productCard: props.productCard,
+    }),
   );
+  scrollToBottom();
+};
+
+const isUserMessage = (msg) => {
+  return msg?.senderId != null && msg.senderId.toString() === props.userId.toString();
 };
 
 const scrollToBottom = () => {
   nextTick(() => {
-    const container = document.querySelector(".overflow-y-auto");
+    const container = messageContainer.value;
     if (container) container.scrollTop = container.scrollHeight;
   });
 };

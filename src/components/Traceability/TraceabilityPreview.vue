@@ -55,7 +55,8 @@
               <img
                 :src="getFullUrl(traceData.farmImageUrl)"
                 alt="种植基地实景"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2"
+                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
+                @click="openPreview(getFullUrl(traceData.farmImageUrl))"
               />
             </div>
           </div>
@@ -85,7 +86,8 @@
               <img
                 :src="getFullUrl(traceData.harvestImageUrl)"
                 alt="采摘现场"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2"
+                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
+                @click="openPreview(getFullUrl(traceData.harvestImageUrl))"
               />
             </div>
           </div>
@@ -117,7 +119,8 @@
               <img
                 :src="getFullUrl(traceData.inspectionReportUrl)"
                 alt="检测报告"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2"
+                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
+                @click="openPreview(getFullUrl(traceData.inspectionReportUrl))"
               />
             </div>
           </div>
@@ -141,7 +144,8 @@
               <img
                 :src="getFullUrl(traceData.packageUrl)"
                 alt="包装过程"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2"
+                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
+                @click="openPreview(getFullUrl(traceData.packageUrl))"
               />
             </div>
           </div>
@@ -166,10 +170,23 @@
       </div>
     </div>
   </div>
+  <!-- 大图预览 -->
+  <div
+    v-if="showPreview"
+    class="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
+    @click="closePreview"
+  >
+    <img
+      :src="previewSrc"
+      alt="预览图片"
+      class="max-h-[85vh] max-w-[90vw] object-contain cursor-zoom-out"
+      @click.stop="closePreview"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, onMounted, onUnmounted } from "vue";
 
 const props = defineProps({
   productInfo: {
@@ -221,4 +238,31 @@ function getFullUrl(path: string) {
   if (path.startsWith("http")) return path;
   return baseUrl + path;
 }
+
+// 预览相关
+const showPreview = ref(false);
+const previewSrc = ref("");
+function openPreview(src: string) {
+  previewSrc.value = src;
+  showPreview.value = true;
+  document.body.style.overflow = "hidden";
+}
+function closePreview() {
+  showPreview.value = false;
+  document.body.style.overflow = "";
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape" && showPreview.value) {
+    closePreview();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", onKeydown);
+});
+onUnmounted(() => {
+  window.removeEventListener("keydown", onKeydown);
+  document.body.style.overflow = "";
+});
 </script>

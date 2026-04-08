@@ -63,7 +63,13 @@
     </h3>
 
     <!-- 评论列表 -->
-    <div class="space-y-6">
+    <div v-if="commentData === null" class="py-10 text-center text-gray-500">
+      正在加载评价...
+    </div>
+    <div v-else-if="(commentData?.data || []).length === 0" class="py-6">
+      <el-empty description="暂无评价" />
+    </div>
+    <div v-else class="space-y-6">
       <div
         v-for="comment in commentData?.data || []"
         :key="comment.id"

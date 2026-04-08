@@ -91,27 +91,32 @@
             <h3 class="font-medium text-gray-900 mb-3 text-lg">商品详情</h3>
             <div class="prose max-w-none text-gray-700" v-html="product.description"></div>
           </div>
-          <!-- 商家信息 -->
-          <!-- <div class="border-t border-b border-gray-200 py-6 mb-8">
-            <h3 class="font-medium text-gray-900 mb-4 text-lg">商家信息</h3>
+          <div class="border-t border-b border-gray-200 py-6 mb-8">
+            <h3 class="font-medium text-gray-900 mb-4 text-lg">店铺信息</h3>
             <div class="flex items-center">
-              <div class="bg-gray-200 border-2 border-dashed rounded-xl w-20 h-20" />
-              <div class="ml-6">
-                <h4 class="font-medium text-gray-900 text-lg">果园直供店</h4>
-                <div class="flex items-center text-sm text-gray-500 mt-2">
-                  <i class="fas fa-star text-yellow-400 mr-2"></i>
-                  <span>4.8分</span>
-                  <span class="mx-3">|</span>
-                  <span>销量 12.5万</span>
+              <img
+                v-if="merchant?.logo"
+                :src="merchant.logo"
+                :alt="merchant.name"
+                class="w-20 h-20 rounded-xl object-cover border border-gray-200"
+              />
+              <div v-else class="bg-gray-100 border border-gray-200 rounded-xl w-20 h-20" />
+              <div class="ml-6 min-w-0">
+                <h4 class="font-medium text-gray-900 text-lg truncate">
+                  {{ merchant?.name || "商家店铺" }}
+                </h4>
+                <div class="text-sm text-gray-500 mt-2 line-clamp-2">
+                  {{ merchant?.description || "暂无店铺简介" }}
                 </div>
               </div>
               <button
                 class="ml-auto bg-green-100 text-green-700 !rounded-button px-6 py-3 text-base whitespace-nowrap"
+                @click="goToShop"
               >
                 进店逛逛
               </button>
             </div>
-          </div> -->
+          </div>
         </div>
       </div>
 
@@ -185,6 +190,8 @@
       </button>
       <button
         class="flex-1 flex flex-col items-center justify-center border-r border-gray-200 group"
+        :disabled="!product?.merchantId"
+        @click="goToShop"
       >
         <i class="fas fa-store text-gray-500 group-hover:text-green-500 text-xl mb-1"></i>
         <span class="text-sm text-gray-600 group-hover:text-green-500">店铺</span>
@@ -219,14 +226,15 @@
     v-model="showChat"
     :user-id="currentUserId"
     :merchant-id="product.sallerId"
-    merchant-name="XX商店"
+    :merchant-name="merchant?.name || '商家'"
+    :product-card="chatProductCard"
   />
 </template>
 
 <script lang="ts" setup>
 import Header from "@/components/Common/Header.vue";
 import ProductComments from "@/components/ProductDetail/Comments.vue"; // 导入评论组件
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, onMounted, onUnmounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Swiper, SwiperSlide } from "swiper/vue";
 import { Pagination, Autoplay } from "swiper/modules";
@@ -238,6 +246,7 @@ import BottomSideBar from "@/components/Common/BottomSideBar.vue";
 import { useUserStore } from "@/stores/userStore"; // 如果需要获取用户信息
 import MerchantCustomerServiceChat from "@/components/chat/MerchantCustomerServiceChat.vue";
 import TraceabilityPreview from "@/components/Traceability/TraceabilityPreview.vue";
+import { selectById as getMerchantById } from "@/api/merchant";
 // 引入Swiper样式
 import "swiper/css";
 import "swiper/css/pagination";
@@ -254,6 +263,26 @@ const productId = parseInt(route.params.id as string);
 const traceData = ref({});
 
 const router = useRouter();
+
+interface MerchantInfo {
+  id: number;
+  name: string;
+  logo: string;
+  description: string;
+}
+
+const merchant = ref<MerchantInfo | null>(null);
+
+const loadMerchantInfo = async (merchantId: number) => {
+  try {
+    const res = await getMerchantById(merchantId);
+    if (res?.code === 200) {
+      merchant.value = res.data;
+    }
+  } catch (e) {
+    merchant.value = null;
+  }
+};
 
 const loadTraceData = async () => {
   const res = await getTraceabilityByProductId(productId);
@@ -302,6 +331,23 @@ const currentIndex = ref<number>(0);
 
 // Swiper配置
 const swiperModules = [Pagination, Autoplay];
+
+const chatProductCard = computed(() => {
+  if (!product.value) return null;
+  const sku = product.value.skus?.[selectedSkuIndex.value];
+  return {
+    productId: product.value.id,
+    title: product.value.title,
+    imageUrl: product.value.mainImageUrl || product.value.imageUrls?.[0] || "",
+    minPrice: product.value.minPrice,
+    maxPrice: product.value.maxPrice,
+    price: sku?.price ?? product.value.minPrice,
+    specification: sku?.specification ?? "",
+    skuId: sku?.id ?? null,
+    merchantId: product.value.merchantId,
+    sallerId: product.value.sallerId,
+  };
+});
 
 // 选择SKU
 const selectSku = (index: number) => {
@@ -389,8 +435,23 @@ const loadProductDetail = async (id: number) => {
   try {
     const res = await getProductDetail(id);
     if (res && res.data) {
-      product.value = res.data as Product;
-      isFavorite.value = res.data.hasFavorited;
+      const data = res.data as Product;
+      if (Array.isArray(data.skus)) {
+        data.skus = [...data.skus].sort((a, b) => {
+          const pa = Number(a.price ?? 0);
+          const pb = Number(b.price ?? 0);
+          if (pa !== pb) return pa - pb;
+          return Number(a.id ?? 0) - Number(b.id ?? 0);
+        });
+      }
+      product.value = data;
+      selectedSkuIndex.value = 0;
+      isFavorite.value = data.hasFavorited;
+      if (data.merchantId) {
+        loadMerchantInfo(Number(data.merchantId));
+      } else {
+        merchant.value = null;
+      }
     } else {
       ElMessage.error("获取商品详情失败");
     }
@@ -398,6 +459,11 @@ const loadProductDetail = async (id: number) => {
     console.error("获取商品详情失败:", error);
     ElMessage.error("获取商品详情失败");
   }
+};
+
+const goToShop = () => {
+  if (!product.value?.merchantId) return;
+  router.push({ name: "shop", params: { merchantId: product.value.merchantId } });
 };
 
 // 处理打开图片预览事件
