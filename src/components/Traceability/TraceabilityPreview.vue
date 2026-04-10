@@ -6,174 +6,61 @@
       溯源信息
     </h3>
 
-    <!-- 校验模式：仅当 validateAll=true 且数据不完整时，提示 -->
-    <div v-if="props.validateAll && !isComplete" class="text-gray-500 text-sm">
-      溯源信息不完整，暂不展示
+    <!-- 地图展示区 -->
+    <div v-if="hasCoordinates" id="trace-map" class="w-full h-48 rounded-lg mb-6 shadow-inner bg-gray-100"></div>
+
+    <!-- 动态时间轴 -->
+    <div v-if="traceNodes && traceNodes.length > 0" class="space-y-0 relative before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-green-100">
+      <div v-for="(node, index) in traceNodes" :key="node.id || index" class="relative pl-8 pb-8 last:pb-0 group">
+        <!-- 节点圆点 -->
+        <div 
+          class="absolute left-0 top-1.5 w-6 h-6 rounded-full border-2 bg-white flex items-center justify-center z-10 transition-colors"
+          :class="index === 0 ? 'border-green-500 text-green-500' : 'border-gray-300 text-gray-400 group-hover:border-green-400'"
+        >
+          <i :class="getNodeIcon(node.nodeType)" class="text-[10px]"></i>
+        </div>
+
+        <!-- 节点内容 -->
+        <div class="bg-gray-50 rounded-lg p-4 transition-shadow hover:shadow-sm">
+          <div class="flex justify-between items-start mb-2">
+            <h4 class="text-sm font-bold text-gray-800">{{ node.nodeName }}</h4>
+            <span class="text-xs text-gray-400">{{ formatDate(node.occurrenceTime) }}</span>
+          </div>
+          
+          <div class="text-xs text-gray-600 space-y-1">
+            <p v-if="node.locationName" class="flex items-center">
+              <i class="fas fa-map-marker-alt mr-1 text-red-400"></i>
+              {{ node.locationName }}
+            </p>
+            <p v-if="node.operator" class="flex items-center">
+              <i class="fas fa-user mr-1 text-blue-400"></i>
+              负责人: {{ node.operator }}
+            </p>
+            <p v-if="node.content" class="mt-2 text-gray-700 leading-relaxed">{{ node.content }}</p>
+          </div>
+
+          <!-- 节点图片展示 -->
+          <div v-if="getImages(node).length > 0" class="flex gap-2 mt-3 overflow-x-auto pb-1 scrollbar-hide">
+            <img
+              v-for="(url, imgIdx) in getImages(node)"
+              :key="imgIdx"
+              :src="getFullUrl(url)"
+              class="w-20 h-20 object-cover rounded-md cursor-zoom-in flex-shrink-0 border border-gray-100"
+              @click="openPreview(getFullUrl(url))"
+            />
+          </div>
+        </div>
+      </div>
     </div>
-
-    <!-- 正常展示模式（validateAll=false）或数据完整（validateAll=true） -->
-    <div v-else>
-      <!-- 溯源进度条 -->
-      <div class="mb-6">
-        <div class="flex justify-between text-xs text-gray-500 mb-1">
-          <span>种植</span>
-          <span>采摘</span>
-          <span>检测</span>
-          <span>包装</span>
-          <span>发货</span>
-        </div>
-        <div class="w-full bg-gray-200 rounded-full h-2">
-          <div
-            class="bg-green-500 h-2 rounded-full"
-            :style="{ width: progressPercent + '%' }"
-          ></div>
-        </div>
-      </div>
-
-      <!-- 溯源详情 -->
-      <div class="space-y-4">
-        <!-- 种植 -->
-        <div class="border-b pb-4">
-          <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
-            <span
-              class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-center mr-2 text-xs"
-              >1</span
-            >
-            种植信息
-          </h4>
-          <div class="text-sm text-gray-600 pl-7">
-            <p class="mb-1">
-              <span class="text-gray-500">基地:</span> {{ traceData.farmName || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">负责人/农户:</span> {{ traceData.farmer || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">地址:</span> {{ traceData.farmAddress || "未填写" }}
-            </p>
-            <div class="mt-2" v-if="traceData.farmImageUrl">
-              <img
-                :src="getFullUrl(traceData.farmImageUrl)"
-                alt="种植基地实景"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
-                @click="openPreview(getFullUrl(traceData.farmImageUrl))"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- 采摘 -->
-        <div class="border-b pb-4">
-          <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
-            <span
-              class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-center mr-2 text-xs"
-              >2</span
-            >
-            采摘信息
-          </h4>
-          <div class="text-sm text-gray-600 pl-7">
-            <p class="mb-1">
-              <span class="text-gray-500">日期:</span> {{ traceData.harvestDate || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">采摘人员/团队:</span>
-              {{ traceData.harvester || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">天气:</span> {{ traceData.weather || "未填写" }}
-            </p>
-            <div class="mt-2" v-if="traceData.harvestImageUrl">
-              <img
-                :src="getFullUrl(traceData.harvestImageUrl)"
-                alt="采摘现场"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
-                @click="openPreview(getFullUrl(traceData.harvestImageUrl))"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- 检测 -->
-        <div class="border-b pb-4">
-          <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
-            <span
-              class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-center mr-2 text-xs"
-              >3</span
-            >
-            检测信息
-          </h4>
-          <div class="text-sm text-gray-600 pl-7">
-            <p class="mb-1">
-              <span class="text-gray-500">机构:</span> {{ traceData.inspectionAgency || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">日期:</span> {{ traceData.inspectionDate || "未填写" }}
-            </p>
-            <p class="mb-1">
-              <span class="text-gray-500">结果:</span>
-              <span :class="traceData.isPassed ? 'text-green-500' : 'text-red-500'">
-                {{ traceData.isPassed ? "合格" : "不合格" }}
-              </span>
-            </p>
-            <div class="mt-2" v-if="traceData.inspectionReportUrl">
-              <img
-                :src="getFullUrl(traceData.inspectionReportUrl)"
-                alt="检测报告"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
-                @click="openPreview(getFullUrl(traceData.inspectionReportUrl))"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- 包装 -->
-        <div class="border-b pb-4">
-          <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
-            <span
-              class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-center mr-2 text-xs"
-              >4</span
-            >
-            包装信息
-          </h4>
-          <div class="text-sm text-gray-600 pl-7">
-            <p class="mb-1" v-if="traceData.packageDate">
-              <span class="text-gray-500">日期:</span> {{ traceData.packageDate }}
-            </p>
-            <p class="text-sm text-gray-400" v-else>未录入</p>
-            <div class="mt-2" v-if="traceData.packageUrl">
-              <img
-                :src="getFullUrl(traceData.packageUrl)"
-                alt="包装过程"
-                class="w-full aspect-video object-cover object-center rounded-md bg-gray-50 mt-2 cursor-zoom-in"
-                @click="openPreview(getFullUrl(traceData.packageUrl))"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- 发货 -->
-        <!-- <div>
-          <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
-            <span
-              class="w-5 h-5 bg-green-100 text-green-600 rounded-full flex items-center justify-center mr-2 text-xs"
-              >5</span
-            >
-            发货信息
-          </h4>
-          <div class="text-sm text-gray-600 pl-7">
-            <p class="mb-1" v-if="traceData.shipDate">
-              <span class="text-gray-500">日期:</span> {{ traceData.shipDate }}
-            </p>
-            <p class="text-sm text-gray-400" v-else>未发货</p>
-          </div>
-        </div> -->
-      </div>
+    <div v-else class="text-center py-10 text-gray-400 text-sm italic">
+      暂无溯源节点信息
     </div>
   </div>
+
   <!-- 大图预览 -->
   <div
     v-if="showPreview"
-    class="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
+    class="fixed inset-0 bg-black bg-opacity-80 z-[100] flex items-center justify-center p-4"
     @click="closePreview"
   >
     <img
@@ -186,7 +73,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch } from "vue";
+import AMapLoader from "@amap/amap-jsapi-loader";
+import { AMAP_CONFIG } from "@/config/amapConfig";
 
 const props = defineProps({
   productInfo: {
@@ -194,44 +83,137 @@ const props = defineProps({
     required: true,
     default: () => ({}),
   },
-  traceData: {
-    type: Object,
+  traceNodes: {
+    type: Array as any,
     required: true,
-    default: () => ({}),
-  },
-  // 新增 prop：是否校验完整性
-  validateAll: {
-    type: Boolean,
-    default: false,
+    default: () => [],
   },
 });
 
-// 判断是否完整（5个核心字段都存在）
-const isComplete = computed(() => {
-  const data = props.traceData;
-  return !!(
-    data.farmName &&
-    data.harvestDate &&
-    data.inspectionDate &&
-    data.packageDate &&
-    data.shipDate
-  );
+// 解析节点中的图片为数组
+const getImages = (node: any) => {
+  if (!node.imageUrls) return [];
+  if (Array.isArray(node.imageUrls)) return node.imageUrls;
+  if (typeof node.imageUrls === 'string') {
+    // 兼容 JSON 格式和逗号分隔格式
+    if (node.imageUrls.startsWith('[') && node.imageUrls.endsWith(']')) {
+      try {
+        return JSON.parse(node.imageUrls);
+      } catch (e) {
+        return [];
+      }
+    }
+    return node.imageUrls.split(',').filter(Boolean);
+  }
+  return [];
+};
+
+// 判断是否有坐标数据
+const hasCoordinates = computed(() => {
+  return props.traceNodes.some((node: any) => node.longitude && node.latitude);
 });
 
-// 计算进度百分比（5个环节，每个20%）
-const completedSteps = computed(() => {
-  let count = 0;
-  if (props.traceData.farmName) count++;
-  if (props.traceData.harvestDate) count++;
-  if (props.traceData.inspectionDate) count++;
-  if (props.traceData.packageDate) count++;
-  if (props.traceData.shipDate) count++;
-  return count;
-});
+// 地图相关
+let map: any = null;
+let markers: any[] = [];
+let polyline: any = null;
 
-const progressPercent = computed(() => Math.min(100, completedSteps.value * 20));
+const initMap = async () => {
+  if (!hasCoordinates.value) return;
+  
+  try {
+    // 设置安全密钥
+    window._AMapSecurityConfig = {
+      securityJsCode: AMAP_CONFIG.WEB_API_KEY,
+    };
 
-// 拼接完整 URL
+    const AMap = await AMapLoader.load({
+      key: AMAP_CONFIG.JS_API_KEY,
+      version: "2.0",
+      plugins: ["AMap.Polyline"],
+    });
+
+    map = new AMap.Map("trace-map", {
+      zoom: 10,
+      viewMode: "3D",
+    });
+
+    updateMapContent(AMap);
+  } catch (e) {
+    console.error("地图加载失败", e);
+  }
+};
+
+const updateMapContent = (AMap: any) => {
+  if (!map) return;
+  
+  // 清除旧内容
+  map.remove(markers);
+  if (polyline) map.remove(polyline);
+  markers = [];
+
+  const path: any[] = [];
+  
+  props.traceNodes.forEach((node: any, index: number) => {
+    if (node.longitude && node.latitude) {
+      const position = [node.longitude, node.latitude];
+      path.push(position);
+
+      const marker = new AMap.Marker({
+        position,
+        title: node.nodeName,
+        label: {
+          content: `<div class="bg-white px-2 py-1 rounded shadow-sm text-[10px] border border-green-200">${index + 1}. ${node.nodeName}</div>`,
+          direction: "top",
+        },
+      });
+      markers.push(marker);
+    }
+  });
+
+  map.add(markers);
+
+  if (path.length > 1) {
+    polyline = new AMap.Polyline({
+      path: path,
+      borderWeight: 2,
+      strokeColor: "#10B981",
+      lineJoin: "round",
+    });
+    map.add(polyline);
+  }
+
+  if (path.length > 0) {
+    map.setFitView();
+  }
+};
+
+watch(() => props.traceNodes, () => {
+  if (hasCoordinates.value && !map) {
+    initMap();
+  } else if (map) {
+    updateMapContent((window as any).AMap);
+  }
+}, { deep: true });
+
+// 工具函数
+const getNodeIcon = (type: string) => {
+  const icons: Record<string, string> = {
+    PLANT: "fas fa-seedling",
+    HARVEST: "fas fa-cut",
+    CHECK: "fas fa-vial",
+    PACKAGE: "fas fa-box",
+    TRANSPORT: "fas fa-truck",
+  };
+  return icons[type] || "fas fa-circle";
+};
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return "";
+  const date = new Date(dateStr);
+  return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+};
+
 const baseUrl = import.meta.env.VITE_APP_BASE_API || "";
 function getFullUrl(path: string) {
   if (!path) return "";
@@ -252,17 +234,25 @@ function closePreview() {
   document.body.style.overflow = "";
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape" && showPreview.value) {
-    closePreview();
-  }
-}
-
 onMounted(() => {
-  window.addEventListener("keydown", onKeydown);
+  if (hasCoordinates.value) {
+    initMap();
+  }
 });
+
 onUnmounted(() => {
-  window.removeEventListener("keydown", onKeydown);
-  document.body.style.overflow = "";
+  if (map) {
+    map.destroy();
+  }
 });
 </script>
+
+<style scoped>
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+</style>

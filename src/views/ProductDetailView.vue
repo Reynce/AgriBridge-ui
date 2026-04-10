@@ -124,7 +124,7 @@
       <ProductComments :product-id="productId" @open-image-preview="handleOpenImagePreview" />
 
       <!-- 溯源信息 -->
-      <TraceabilityPreview :product-info="{}" :trace-data="traceData" :validate-all="true" />
+      <TraceabilityPreview :product-info="product || {}" :trace-nodes="traceNodes" />
     </main>
 
     <!-- 图片预览弹窗 -->
@@ -250,7 +250,7 @@ import { selectById as getMerchantById } from "@/api/merchant";
 // 引入Swiper样式
 import "swiper/css";
 import "swiper/css/pagination";
-import { getTraceabilityByProductId } from "@/api/traceability";
+import { getTraceChain } from "@/api/traceability";
 
 const showChat = ref(false);
 
@@ -260,7 +260,7 @@ const currentUserId = userStore.id; // 从用户认证信息获取
 // 使用 route 获取参数
 const route = useRoute();
 const productId = parseInt(route.params.id as string);
-const traceData = ref({});
+const traceNodes = ref<any[]>([]);
 
 const router = useRouter();
 
@@ -285,9 +285,9 @@ const loadMerchantInfo = async (merchantId: number) => {
 };
 
 const loadTraceData = async () => {
-  const res = await getTraceabilityByProductId(productId);
+  const res = await getTraceChain(productId);
   if (res?.code === 200 && res.data) {
-    traceData.value = res.data;
+    traceNodes.value = res.data;
   }
 };
 

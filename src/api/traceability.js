@@ -2,23 +2,11 @@
 import request from "@/utils/request";
 
 /**
- * 根据主键 ID 查询溯源信息
- * @param {number} id - 溯源记录ID
- * @returns {Promise} 溯源信息
- */
-export function getTraceabilityById(id) {
-  return request({
-    url: `/traceability/${id}`,
-    method: "get",
-  });
-}
-
-/**
- * 根据商品 ID 查询溯源信息
+ * 获取指定商品的完整溯源链路
  * @param {number} productId - 商品ID
- * @returns {Promise} 溯源信息
+ * @returns {Promise} 溯源节点列表
  */
-export function getTraceabilityByProductId(productId) {
+export function getTraceChain(productId) {
   return request({
     url: `/traceability/product/${productId}`,
     method: "get",
@@ -26,49 +14,36 @@ export function getTraceabilityByProductId(productId) {
 }
 
 /**
- * 新增溯源信息
- * @param {Object} traceability - 溯源信息对象，需包含 productId 等字段
- * @returns {Promise} 添加结果
+ * 批量保存/更新溯源节点
+ * @param {Array} nodes - 溯源节点列表
+ * @returns {Promise} 保存结果
  */
-export function addTraceability(traceability) {
+export function saveTraceNodes(nodes) {
   return request({
-    url: "/traceability",
+    url: "/traceability/batch-save",
     method: "post",
-    data: traceability,
+    data: nodes,
   });
 }
 
 /**
- * 更新溯源信息
- * @param {Object} traceability - 溯源信息对象，必须包含 id
- * @returns {Promise} 更新结果
- */
-export function updateTraceability(traceability) {
-  return request({
-    url: "/traceability",
-    method: "put",
-    data: traceability,
-  });
-}
-
-/**
- * 根据主键 ID 删除溯源信息（需管理员权限）
- * @param {number} id - 溯源记录ID
+ * 删除单个溯源节点
+ * @param {number} nodeId - 节点ID
  * @returns {Promise} 删除结果
  */
-export function deleteTraceabilityById(id) {
+export function deleteTraceNode(nodeId) {
   return request({
-    url: `/traceability/${id}`,
+    url: `/traceability/node/${nodeId}`,
     method: "delete",
   });
 }
 
 /**
- * 根据商品 ID 删除溯源信息（需管理员权限）
+ * 根据商品 ID 删除所有溯源节点（需管理员权限）
  * @param {number} productId - 商品ID
  * @returns {Promise} 删除结果
  */
-export function deleteTraceabilityByProductId(productId) {
+export function deleteTraceChainByProductId(productId) {
   return request({
     url: `/traceability/product/${productId}`,
     method: "delete",
