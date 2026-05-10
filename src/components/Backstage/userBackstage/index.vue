@@ -151,13 +151,19 @@
       </el-table-column>
     </el-table>
 
-    <pagination
-      v-show="total > 0"
-      :total="total"
-      v-model:page="queryParams.pageNum"
-      v-model:limit="queryParams.pageSize"
-      @pagination="getList"
-    />
+    <div class="mt-4 flex justify-end">
+      <el-pagination
+        v-if="total > 0"
+        v-model:current-page="queryParams.pageNum"
+        v-model:page-size="queryParams.pageSize"
+        :total="total"
+        layout="total, prev, pager, next, sizes"
+        :page-sizes="[10, 20, 30, 50]"
+        @size-change="getList"
+        @current-change="getList"
+        background
+      />
+    </div>
 
     <!-- 添加或修改用户信息对话框 -->
     <el-dialog :title="title" v-model="open" width="500px" append-to-body>

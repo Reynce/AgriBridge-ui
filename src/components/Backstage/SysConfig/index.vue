@@ -138,6 +138,20 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 分页 -->
+      <el-pagination
+        v-if="total > 0"
+        class="mt-4 flex justify-end"
+        background
+        layout="total, prev, pager, next, sizes"
+        :page-sizes="[10, 20, 30, 50]"
+        v-model:current-page="queryParams.pageNum"
+        v-model:page-size="queryParams.pageSize"
+        :total="total"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      />
     </div>
 
     <!-- 弹窗 -->
@@ -183,10 +197,13 @@ const title = ref("")
 const configList = ref([])
 const configRef = ref(null)
 const displayMode = ref("friendly")
+const total = ref(0) // 新增 total
 
 const queryParams = reactive({
   configName: undefined,
-  configKey: undefined
+  configKey: undefined,
+  pageNum: 1, // 新增 pageNum
+  pageSize: 10 // 新增 pageSize
 })
 
 const form = ref({
@@ -313,7 +330,8 @@ const handleQuery = async () => {
   try {
     const res = await listConfig(queryParams)
     if (res.code === 200) {
-      configList.value = res.data
+      configList.value = res.rows || res.data || []
+      total.value = res.total || (Array.isArray(res.data) ? res.data.length : 0)
       syncFriendlyValues()
     }
   } catch (error) {
@@ -321,6 +339,16 @@ const handleQuery = async () => {
   } finally {
     loading.value = false
   }
+}
+
+const handleSizeChange = (val) => {
+  queryParams.pageSize = val
+  handleQuery()
+}
+
+const handleCurrentChange = (val) => {
+  queryParams.pageNum = val
+  handleQuery()
 }
 
 const resetQuery = () => {

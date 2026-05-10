@@ -78,7 +78,7 @@
                 "
               >
                 <i class="fas fa-star"></i>
-                <span>评价管理</span>
+                <span>评价总览</span>
               </router-link>
             </li>
             <li>
